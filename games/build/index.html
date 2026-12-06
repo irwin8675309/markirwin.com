@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#5ec8f2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Build" />
+  <meta name="description" content="Build — a colorful building and stacking sandbox for kids." />
+  <title>Build</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-180.png" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/game.css" />
+  <link rel="stylesheet" href="css/mobile.css" />
+</head>
+<body>
+  <!-- ===================== LOADING ===================== -->
+  <div id="loading-screen" class="screen">
+    <div class="loading-inner">
+      <div class="loading-logo">
+        <span class="logo-block lb1"></span>
+        <span class="logo-block lb2"></span>
+        <span class="logo-block lb3"></span>
+      </div>
+      <h1 class="loading-title">Build</h1>
+      <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ===================== ENVIRONMENT SELECT ===================== -->
+  <div id="env-screen" class="screen hidden">
+    <div class="env-wrap">
+      <h1 class="env-title">Build</h1>
+      <p class="env-subtitle">What will you build today?</p>
+      <div class="env-choices">
+        <button class="env-card env-playground" data-env="playground">
+          <div class="env-card-art">
+            <svg viewBox="0 0 200 130" aria-hidden="true">
+              <defs>
+                <linearGradient id="pgSky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#bfe9ff"/><stop offset="1" stop-color="#e9f9ff"/>
+                </linearGradient>
+              </defs>
+              <rect x="0" y="0" width="200" height="130" rx="14" fill="url(#pgSky)"/>
+              <circle cx="158" cy="30" r="16" fill="#ffe27a"/>
+              <ellipse cx="46" cy="30" rx="24" ry="11" fill="#ffffff" opacity="0.9"/>
+              <ellipse cx="66" cy="26" rx="16" ry="9" fill="#ffffff" opacity="0.9"/>
+              <rect x="0" y="96" width="200" height="34" fill="#8fd66a"/>
+              <rect x="0" y="92" width="200" height="8" fill="#7cc95a"/>
+              <rect x="70" y="66" width="26" height="26" rx="4" fill="#ff6b6b"/>
+              <rect x="98" y="66" width="26" height="26" rx="4" fill="#ffd23f"/>
+              <rect x="84" y="38" width="26" height="26" rx="4" fill="#4dabf7"/>
+              <circle cx="150" cy="84" r="12" fill="#b197fc"/>
+            </svg>
+          </div>
+          <span class="env-card-label">Playground</span>
+        </button>
+        <button class="env-card env-kingdom" data-env="kingdom">
+          <div class="env-card-art">
+            <svg viewBox="0 0 200 130" aria-hidden="true">
+              <defs>
+                <linearGradient id="kgSky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#c9b6ff"/><stop offset="1" stop-color="#ffe3f3"/>
+                </linearGradient>
+              </defs>
+              <rect x="0" y="0" width="200" height="130" rx="14" fill="url(#kgSky)"/>
+              <path d="M20 26 A 60 60 0 0 1 140 26" stroke="#ff8fb1" stroke-width="7" fill="none" opacity="0.7"/>
+              <path d="M30 26 A 50 50 0 0 1 130 26" stroke="#ffd23f" stroke-width="7" fill="none" opacity="0.7"/>
+              <path d="M40 26 A 40 40 0 0 1 120 26" stroke="#7ee081" stroke-width="7" fill="none" opacity="0.7"/>
+              <rect x="0" y="96" width="200" height="34" fill="#8fd66a"/>
+              <rect x="132" y="52" width="34" height="44" fill="#e7d6ff"/>
+              <polygon points="132,52 149,34 166,52" fill="#ff8fb1"/>
+              <rect x="140" y="70" width="8" height="12" rx="4" fill="#8a6bd6"/>
+              <rect x="152" y="70" width="8" height="12" rx="4" fill="#8a6bd6"/>
+              <circle cx="60" cy="20" r="3" fill="#fff"/>
+              <circle cx="90" cy="14" r="2" fill="#fff"/>
+              <circle cx="175" cy="40" r="2.5" fill="#fff"/>
+            </svg>
+          </div>
+          <span class="env-card-label">Magical Kingdom</span>
+        </button>
+      </div>
+      <button id="env-gallery-btn" class="ghost-btn">My Creations</button>
+    </div>
+  </div>
+
+  <!-- ===================== GAME ===================== -->
+  <div id="game-screen" class="screen hidden">
+    <canvas id="game"></canvas>
+
+    <!-- TOP TOOLBAR -->
+    <div id="top-bar" class="top-bar">
+      <button class="tbtn" id="btn-home" aria-label="Home">
+        <svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg>
+      </button>
+      <div class="top-spacer"></div>
+      <div id="env-indicator" class="env-indicator">Playground</div>
+      <div class="top-spacer"></div>
+      <button class="tbtn" id="btn-undo" aria-label="Undo">
+        <svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5v-3h5a4 4 0 0 1 0 8h-2v-2h2a2 2 0 0 0 0-4H9z"/></svg>
+      </button>
+      <button class="tbtn" id="btn-redo" aria-label="Redo">
+        <svg viewBox="0 0 24 24"><path d="M15 7 20 12l-5 5v-3h-5a4 4 0 0 0 0 8h2v-2h-2a2 2 0 0 1 0-4h5z"/></svg>
+      </button>
+      <button class="tbtn" id="btn-save" aria-label="Save">
+        <svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/></svg>
+      </button>
+      <button class="tbtn" id="btn-reset" aria-label="Reset">
+        <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+      </button>
+      <button class="tbtn" id="btn-sound" aria-label="Sound">
+        <svg class="ico-on" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 8a5 5 0 0 1 0 8M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <svg class="ico-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/></svg>
+      </button>
+      <button class="tbtn" id="btn-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4-2 .5.5 2-1.5 1.5-2-.5L15 18l-2 .5L12 21l-1-2.5L9 18l-2 .5L5.5 17 5 15l-2-.5L2.5 12 5 11.5 5.5 9 7 7.5l2 .5L11 6l1-2 1 2 2 2.5 2-.5L18.5 9 19 11z"/></svg>
+      </button>
+    </div>
+
+    <!-- CHALLENGE BANNER -->
+    <div id="challenge-banner" class="challenge-banner hidden">
+      <div class="challenge-art" id="challenge-art"></div>
+      <div class="challenge-text" id="challenge-text"></div>
+      <button class="challenge-close" id="challenge-close" aria-label="Close challenge">&times;</button>
+      <button class="challenge-next" id="challenge-next">Next</button>
+    </div>
+
+    <!-- SIDE ACTION BUTTONS -->
+    <div id="side-actions" class="side-actions">
+      <button class="sbtn" id="btn-rotate" aria-label="Rotate">
+        <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>
+      </button>
+      <button class="sbtn" id="btn-delete" aria-label="Delete">
+        <svg viewBox="0 0 24 24"><path d="M6 7h12l-1 14H7zM9 4h6l1 2H8zM10 11v6M14 11v6"/></svg>
+      </button>
+      <button class="sbtn" id="btn-knock" aria-label="Knock down">
+        <svg viewBox="0 0 24 24"><path d="M4 20h16M6 20V9l4 3V6l4 3V4l4 4v12"/></svg>
+      </button>
+      <button class="sbtn" id="btn-camera" aria-label="Reset camera">
+        <svg viewBox="0 0 24 24"><path d="M12 5V2M12 22v-3M5 12H2M22 12h-3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+      </button>
+    </div>
+
+    <!-- BOTTOM TRAY -->
+    <div id="bottom-bar" class="bottom-bar">
+      <div class="tray-tabs">
+        <button class="tray-tab active" data-tab="blocks">Blocks</button>
+        <button class="tray-tab" data-tab="decor">Decorations</button>
+        <button class="tray-tab" data-tab="challenges">Challenges</button>
+      </div>
+      <div id="tray" class="tray">
+        <!-- items injected by JS -->
+      </div>
+    </div>
+
+    <!-- floating hint -->
+    <div id="hint" class="hint hidden"></div>
+  </div>
+
+  <!-- ===================== MODALS ===================== -->
+  <!-- Save / gallery modal -->
+  <div id="save-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2 class="modal-title">Save My Creation</h2>
+      <div class="name-row">
+        <button class="name-chip" data-name="My Castle">My Castle</button>
+        <button class="name-chip" data-name="Super Tower">Super Tower</button>
+        <button class="name-chip" data-name="Unicorn House">Unicorn House</button>
+        <button class="name-chip" data-name="Big Bridge">Big Bridge</button>
+        <button class="name-chip" data-name="My Crazy Building">Crazy Building</button>
+      </div>
+      <input id="save-name-input" class="name-input" type="text" maxlength="24" placeholder="Name (optional)" />
+      <div class="modal-actions">
+        <button class="mbtn ghost" id="save-cancel">Cancel</button>
+        <button class="mbtn primary" id="save-confirm">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gallery modal -->
+  <div id="gallery-modal" class="modal hidden">
+    <div class="modal-card wide">
+      <h2 class="modal-title">My Creations</h2>
+      <div id="gallery-grid" class="gallery-grid"></div>
+      <div class="modal-actions">
+        <button class="mbtn ghost" id="gallery-close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings modal -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2 class="modal-title">Grown-ups</h2>
+      <div class="settings-list">
+        <label class="setting-row">
+          <span>Sound</span>
+          <input type="checkbox" id="setting-sound" checked />
+        </label>
+        <label class="setting-row">
+          <span>Show Challenges</span>
+          <input type="checkbox" id="setting-challenges" checked />
+        </label>
+        <button class="setting-row danger" id="setting-clear">Delete All Saved Creations</button>
+        <p class="settings-note">Build has no ads, no purchases, no accounts, and collects no data. Everything stays on this device.</p>
+      </div>
+      <div class="modal-actions">
+        <button class="mbtn primary" id="settings-close">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset confirm modal -->
+  <div id="reset-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2 class="modal-title">Start Over?</h2>
+      <p class="modal-sub">This clears the building area.</p>
+      <div class="modal-actions">
+        <button class="mbtn ghost" id="reset-cancel">Keep Building</button>
+        <button class="mbtn danger" id="reset-confirm">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/matter.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

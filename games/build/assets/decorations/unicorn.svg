@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" width="220" height="180">
+  <defs>
+    <linearGradient id="ubody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ece3ff"/>
+    </linearGradient>
+    <linearGradient id="mane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff8fb1"/>
+      <stop offset="50%" stop-color="#b197fc"/>
+      <stop offset="100%" stop-color="#4dabf7"/>
+    </linearGradient>
+  </defs>
+  <!-- legs -->
+  <rect x="70" y="118" width="14" height="46" rx="6" fill="#e2d8f7"/>
+  <rect x="96" y="120" width="14" height="44" rx="6" fill="#e2d8f7"/>
+  <rect x="128" y="120" width="14" height="44" rx="6" fill="#e2d8f7"/>
+  <rect x="152" y="118" width="14" height="46" rx="6" fill="#e2d8f7"/>
+  <!-- body -->
+  <ellipse cx="118" cy="104" rx="62" ry="40" fill="url(#ubody)"/>
+  <!-- neck + head -->
+  <path d="M158 96 Q176 62 168 40 Q188 44 186 78 Q184 96 166 108 Z" fill="url(#ubody)"/>
+  <ellipse cx="176" cy="46" rx="20" ry="16" fill="url(#ubody)"/>
+  <!-- horn -->
+  <polygon points="182,32 190,6 196,34" fill="#ffd23f" stroke="#e0a800" stroke-width="1.5"/>
+  <!-- ear -->
+  <path d="M164 34 L160 18 L172 30 Z" fill="#ece3ff"/>
+  <!-- mane -->
+  <path d="M160 40 Q150 70 162 96 Q150 92 150 74 Q150 52 160 40 Z" fill="url(#mane)"/>
+  <!-- eye -->
+  <circle cx="182" cy="44" r="4.5" fill="#3a2a4a"/>
+  <circle cx="183.5" cy="42.5" r="1.6" fill="#fff"/>
+  <!-- tail -->
+  <path d="M58 96 Q30 100 40 140 Q52 128 56 108 Z" fill="url(#mane)"/>
+  <!-- cheek -->
+  <circle cx="174" cy="54" r="6" fill="#ffd1e0" opacity="0.7"/>
+</svg>

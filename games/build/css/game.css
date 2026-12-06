@@ -1,0 +1,223 @@
+/* ============================================================
+   Build — game.css
+   In-game layout: canvas, top bar, side actions, bottom tray
+   ============================================================ */
+#game-screen { display: block; }
+#game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* ---------------- Top bar ---------------- */
+.top-bar {
+  position: absolute;
+  top: calc(8px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--ui-bg);
+  border-radius: 999px;
+  box-shadow: var(--ui-shadow);
+  z-index: 30;
+  max-width: calc(100vw - 16px);
+}
+.tbtn {
+  width: 46px; height: 46px;
+  border-radius: 50%;
+  background: #eef4ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease, background 0.15s ease;
+  flex: 0 0 auto;
+}
+.tbtn:active { transform: scale(0.9); background: #d7e6ff; }
+.tbtn svg { width: 26px; height: 26px; fill: #3a5680; }
+.tbtn .ico-off { display: none; }
+.tbtn.muted .ico-on { display: none; }
+.tbtn.muted .ico-off { display: block; }
+.tbtn:disabled { opacity: 0.35; }
+.top-spacer { flex: 1 1 auto; min-width: 2px; }
+
+.env-indicator {
+  background: var(--c-yellow);
+  color: #7a5a00;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.env-indicator.kingdom { background: var(--c-purple); color: #fff; }
+
+/* ---------------- Side action buttons ---------------- */
+.side-actions {
+  position: absolute;
+  right: calc(10px + var(--safe-right));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 30;
+}
+.sbtn {
+  width: 58px; height: 58px;
+  border-radius: 50%;
+  background: var(--ui-bg);
+  box-shadow: var(--ui-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease;
+}
+.sbtn:active { transform: scale(0.9); }
+.sbtn svg { width: 30px; height: 30px; fill: #3a5680; }
+.sbtn:disabled { opacity: 0.35; }
+#btn-rotate svg { fill: var(--c-blue); }
+#btn-delete svg { fill: var(--c-red); }
+#btn-knock svg { fill: var(--c-orange); }
+#btn-camera svg { fill: var(--c-turq); }
+
+/* ---------------- Bottom bar / tray ---------------- */
+.bottom-bar {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: 0 0 var(--safe-bottom);
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.55) 30%, rgba(255,255,255,0.92) 60%);
+  z-index: 30;
+}
+.tray-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px 4px;
+}
+.tray-tab {
+  padding: 9px 20px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #5a6b84;
+  background: rgba(255,255,255,0.7);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.tray-tab.active {
+  background: var(--c-blue);
+  color: #fff;
+}
+.tray {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 14px 14px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  min-height: 96px;
+  align-items: flex-end;
+}
+.tray::-webkit-scrollbar { display: none; }
+
+.tray-item {
+  flex: 0 0 auto;
+  width: 76px;
+  height: 76px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(0,0,0,0.10), 0 4px 10px rgba(0,0,0,0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  position: relative;
+}
+.tray-item:active { transform: scale(0.92); }
+.tray-item.selected {
+  box-shadow: 0 0 0 4px var(--c-yellow), 0 3px 0 rgba(0,0,0,0.10);
+  transform: translateY(-4px);
+}
+.tray-item canvas { width: 60px; height: 60px; pointer-events: none; }
+.tray-item.deco-item img { width: 56px; height: 56px; object-fit: contain; pointer-events: none; }
+
+.tray-section-label {
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8a97ab;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 0 2px;
+}
+
+/* challenge cards in tray */
+.challenge-card {
+  flex: 0 0 auto;
+  width: 120px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(0,0,0,0.10);
+  padding: 8px;
+  text-align: center;
+}
+.challenge-card .cc-art { height: 54px; display: flex; align-items: center; justify-content: center; }
+.challenge-card .cc-art svg { height: 50px; width: auto; }
+.challenge-card .cc-name { font-size: 13px; font-weight: 700; color: #33507a; margin-top: 4px; line-height: 1.15; }
+.challenge-card.done { outline: 3px solid var(--c-green); }
+
+/* ---------------- Challenge banner ---------------- */
+.challenge-banner {
+  position: absolute;
+  top: calc(70px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 29;
+  background: var(--ui-bg);
+  border-radius: 18px;
+  box-shadow: var(--ui-shadow);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, 92vw);
+}
+.challenge-art { width: 54px; height: 54px; flex: 0 0 auto; }
+.challenge-art svg { width: 100%; height: 100%; }
+.challenge-text { font-size: 16px; font-weight: 700; color: #33507a; flex: 1 1 auto; line-height: 1.2; }
+.challenge-close {
+  font-size: 26px; color: #9aa7ba; width: 32px; height: 32px; flex: 0 0 auto;
+}
+.challenge-next {
+  background: var(--c-green); color: #14401a;
+  padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 15px; flex: 0 0 auto;
+}
+
+/* ---------------- Hint toast ---------------- */
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(150px + var(--safe-bottom));
+  transform: translateX(-50%);
+  background: rgba(40, 56, 80, 0.92);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  z-index: 40;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 90vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,96 @@
+/* ============================================================
+   Build — mobile.css
+   Responsive layouts for iPhone (portrait + landscape) & iPad.
+   Loaded last so it can override game.css / style.css.
+   ============================================================ */
+
+/* ---------- iPhone portrait (narrow & tall) ---------- */
+@media (max-width: 560px) and (orientation: portrait) {
+  .top-bar {
+    gap: 4px;
+    padding: 5px 7px;
+    top: calc(6px + var(--safe-top));
+  }
+  .tbtn { width: 40px; height: 40px; }
+  .tbtn svg { width: 22px; height: 22px; }
+  .env-indicator {
+    font-size: 12px;
+    padding: 6px 9px;
+    max-width: 74px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* hide home label-less; keep all but tighten */
+  #btn-settings { display: none; }
+
+  .side-actions {
+    right: calc(6px + var(--safe-right));
+    gap: 9px;
+  }
+  .sbtn { width: 50px; height: 50px; }
+  .sbtn svg { width: 26px; height: 26px; }
+
+  .tray { min-height: 84px; padding: 6px 10px calc(10px + var(--safe-bottom)); gap: 8px; }
+  .tray-item { width: 64px; height: 64px; border-radius: 14px; }
+  .tray-item canvas { width: 50px; height: 50px; }
+  .tray-item.deco-item img { width: 46px; height: 46px; }
+  .tray-tab { padding: 8px 14px; font-size: 14px; }
+
+  .challenge-banner {
+    top: calc(58px + var(--safe-top));
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .challenge-text { font-size: 13px; }
+  .challenge-art { width: 40px; height: 40px; }
+  .hint { bottom: calc(120px + var(--safe-bottom)); font-size: 13px; }
+}
+
+/* ---------- iPhone landscape (short height) ---------- */
+@media (max-height: 430px) and (orientation: landscape) {
+  .top-bar { top: calc(4px + var(--safe-top)); padding: 4px 8px; gap: 4px; }
+  .tbtn { width: 38px; height: 38px; }
+  .tbtn svg { width: 21px; height: 21px; }
+  .env-indicator { font-size: 12px; padding: 5px 10px; }
+
+  .side-actions { flex-direction: row; top: auto; bottom: calc(96px + var(--safe-bottom)); right: calc(8px + var(--safe-right)); transform: none; gap: 8px; }
+  .sbtn { width: 46px; height: 46px; }
+  .sbtn svg { width: 24px; height: 24px; }
+
+  .tray { min-height: 72px; padding: 4px 10px calc(6px + var(--safe-bottom)); }
+  .tray-item { width: 58px; height: 58px; }
+  .tray-item canvas { width: 46px; height: 46px; }
+  .tray-item.deco-item img { width: 42px; height: 42px; }
+  .tray-tabs { padding: 2px 8px; }
+  .tray-tab { padding: 6px 12px; font-size: 13px; }
+
+  .challenge-banner { top: calc(48px + var(--safe-top)); }
+  .hint { bottom: calc(84px + var(--safe-bottom)); }
+}
+
+/* ---------- iPad / tablets ---------- */
+@media (min-width: 561px) and (min-height: 431px) {
+  .tray { min-height: 104px; }
+  .tray-item { width: 82px; height: 82px; }
+  .tray-item canvas { width: 64px; height: 64px; }
+}
+
+/* Larger iPads: a little more breathing room */
+@media (min-width: 1024px) {
+  .tray-item { width: 88px; height: 88px; }
+  .tray-item canvas { width: 68px; height: 68px; }
+  .sbtn { width: 64px; height: 64px; }
+  .tbtn { width: 50px; height: 50px; }
+}
+
+/* ---------- Very small phones ---------- */
+@media (max-width: 380px) {
+  .env-choices { gap: 12px; }
+  .env-card { flex-basis: 140px; padding: 10px 10px 14px; }
+  .env-card-label { font-size: 18px; }
+}
+
+/* ---------- Reduce motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
+}

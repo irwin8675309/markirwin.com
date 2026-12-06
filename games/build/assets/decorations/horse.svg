@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" width="220" height="180">
+  <defs>
+    <linearGradient id="hbody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c98a52"/>
+      <stop offset="100%" stop-color="#9a6435"/>
+    </linearGradient>
+  </defs>
+  <!-- legs -->
+  <rect x="70" y="118" width="14" height="46" rx="6" fill="#8a5a34"/>
+  <rect x="96" y="120" width="14" height="44" rx="6" fill="#8a5a34"/>
+  <rect x="128" y="120" width="14" height="44" rx="6" fill="#8a5a34"/>
+  <rect x="152" y="118" width="14" height="46" rx="6" fill="#8a5a34"/>
+  <!-- body -->
+  <ellipse cx="118" cy="104" rx="62" ry="40" fill="url(#hbody)"/>
+  <!-- neck + head -->
+  <path d="M158 96 Q176 66 170 44 Q190 48 186 80 Q184 98 166 108 Z" fill="url(#hbody)"/>
+  <ellipse cx="176" cy="50" rx="21" ry="17" fill="url(#hbody)"/>
+  <!-- ear -->
+  <path d="M164 40 L162 22 L174 34 Z" fill="#8a5a34"/>
+  <!-- mane -->
+  <path d="M162 44 Q152 74 164 98 Q152 94 152 76 Q152 54 162 44 Z" fill="#5a3a1e"/>
+  <!-- muzzle -->
+  <ellipse cx="190" cy="56" rx="10" ry="8" fill="#e0b98a"/>
+  <!-- eye -->
+  <circle cx="180" cy="48" r="4.5" fill="#2a1a0c"/>
+  <circle cx="181.5" cy="46.5" r="1.6" fill="#fff"/>
+  <!-- tail -->
+  <path d="M58 96 Q30 104 44 142 Q54 126 56 108 Z" fill="#5a3a1e"/>
+</svg>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="fur" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#f2f4f8"/>
+      <stop offset="100%" stop-color="#dfe4ec"/>
+    </radialGradient>
+    <radialGradient id="cheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd9e4" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ffd9e4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- fluffy body -->
+  <g>
+    <circle cx="62" cy="70" r="26" fill="url(#fur)"/>
+    <circle cx="138" cy="70" r="26" fill="url(#fur)"/>
+    <circle cx="50" cy="96" r="22" fill="url(#fur)"/>
+    <circle cx="150" cy="96" r="22" fill="url(#fur)"/>
+    <circle cx="100" cy="105" r="62" fill="url(#fur)"/>
+    <circle cx="58" cy="128" r="24" fill="url(#fur)"/>
+    <circle cx="142" cy="128" r="24" fill="url(#fur)"/>
+    <circle cx="100" cy="140" r="40" fill="url(#fur)"/>
+  </g>
+  <!-- ears -->
+  <path d="M58 62 Q54 30 78 46 Z" fill="#eef1f6" stroke="#d7dde6" stroke-width="2"/>
+  <path d="M142 62 Q146 30 122 46 Z" fill="#eef1f6" stroke="#d7dde6" stroke-width="2"/>
+  <path d="M64 58 Q62 40 76 50 Z" fill="#ffd0dd"/>
+  <path d="M136 58 Q138 40 124 50 Z" fill="#ffd0dd"/>
+  <!-- cheeks -->
+  <circle cx="72" cy="118" r="14" fill="url(#cheek)"/>
+  <circle cx="128" cy="118" r="14" fill="url(#cheek)"/>
+  <!-- eyes -->
+  <ellipse cx="78" cy="100" rx="13" ry="15" fill="#ffffff" stroke="#cdd5e0" stroke-width="1.5"/>
+  <ellipse cx="122" cy="100" rx="13" ry="15" fill="#ffffff" stroke="#cdd5e0" stroke-width="1.5"/>
+  <ellipse cx="80" cy="102" rx="8" ry="10" fill="#8aa0b8"/>
+  <ellipse cx="120" cy="102" rx="8" ry="10" fill="#8aa0b8"/>
+  <ellipse cx="80" cy="102" rx="4" ry="6" fill="#3b4a5c"/>
+  <ellipse cx="120" cy="102" rx="4" ry="6" fill="#3b4a5c"/>
+  <circle cx="83" cy="98" r="2.6" fill="#ffffff"/>
+  <circle cx="123" cy="98" r="2.6" fill="#ffffff"/>
+  <!-- nose + mouth -->
+  <path d="M94 116 Q100 112 106 116 Q100 124 94 116 Z" fill="#ff9db4"/>
+  <path d="M100 120 Q100 128 92 130 M100 120 Q100 128 108 130" stroke="#b9c2cf" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- whiskers -->
+  <g stroke="#cfd6e0" stroke-width="1.6" stroke-linecap="round">
+    <path d="M60 112 L34 108"/><path d="M60 120 L34 122"/>
+    <path d="M140 112 L166 108"/><path d="M140 120 L166 122"/>
+  </g>
+</svg>

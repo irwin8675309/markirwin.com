@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="obody" cx="50%" cy="42%" r="72%">
+      <stop offset="0%" stop-color="#3b3d44"/>
+      <stop offset="70%" stop-color="#212328"/>
+      <stop offset="100%" stop-color="#101114"/>
+    </radialGradient>
+    <radialGradient id="muz" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#f2f3f6"/>
+      <stop offset="100%" stop-color="#cfd3da"/>
+    </radialGradient>
+  </defs>
+  <!-- head -->
+  <circle cx="100" cy="104" r="60" fill="url(#obody)"/>
+  <!-- floppy ears -->
+  <path d="M52 70 Q20 96 40 150 Q60 150 64 120 Q58 92 52 70 Z" fill="#1a1b20"/>
+  <path d="M148 70 Q180 96 160 150 Q140 150 136 120 Q142 92 148 70 Z" fill="#1a1b20"/>
+  <!-- gray/white muzzle -->
+  <path d="M100 96 Q136 104 130 146 Q100 164 70 146 Q64 104 100 96 Z" fill="url(#muz)"/>
+  <!-- eyes: amber -->
+  <ellipse cx="78" cy="100" rx="13" ry="14" fill="#fff7e6" stroke="#14151a" stroke-width="1.5"/>
+  <ellipse cx="122" cy="100" rx="13" ry="14" fill="#fff7e6" stroke="#14151a" stroke-width="1.5"/>
+  <ellipse cx="79" cy="102" rx="8" ry="9" fill="#e8a33a"/>
+  <ellipse cx="121" cy="102" rx="8" ry="9" fill="#e8a33a"/>
+  <ellipse cx="79" cy="102" rx="4.2" ry="6" fill="#3a2a10"/>
+  <ellipse cx="121" cy="102" rx="4.2" ry="6" fill="#3a2a10"/>
+  <circle cx="82" cy="98" r="2.6" fill="#ffffff"/>
+  <circle cx="124" cy="98" r="2.6" fill="#ffffff"/>
+  <!-- brows (gentle) -->
+  <path d="M66 84 Q78 78 90 84" stroke="#4a4d55" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M110 84 Q122 78 134 84" stroke="#4a4d55" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- nose -->
+  <path d="M90 120 Q100 114 110 120 Q100 132 90 120 Z" fill="#2a2c33"/>
+  <ellipse cx="100" cy="122" rx="4" ry="2.5" fill="#4a4d55"/>
+  <!-- mouth (gentle smile) -->
+  <path d="M100 130 Q100 140 90 142 M100 130 Q100 140 110 142" stroke="#8a8e97" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- tongue -->
+  <path d="M94 142 Q100 156 106 142 Z" fill="#ff8fa8"/>
+</svg>
