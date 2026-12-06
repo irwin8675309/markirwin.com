@@ -555,6 +555,26 @@ export class Game {
       this._sparkle(s.x, s.y, 1);
     }
   }
+  // Colourful paper confetti that rains down across the whole view.
+  confettiBurst() {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const n = reduced ? 24 : 90;
+    const { vw, vh } = this.camera;
+    const k = 1 / this.camera.zoom; // keep size and speed the same on screen at any zoom
+    const hues = [0, 28, 48, 130, 205, 265, 330];
+    for (let i = 0; i < n; i++) {
+      const p = this.camera.screenToWorld(rand(0, vw), rand(-vh * 0.25, vh * 0.1));
+      this.particles.push({
+        type: 'confetti', x: p.x, y: p.y,
+        vx: rand(-0.6, 0.6) * k, vy: rand(0.4, 1.4) * k,
+        g: 0.012 * k, vmax: 2.6 * k,
+        life: -rand(0, 500), max: rand(2200, 3400), // negative life = small random delay
+        w: rand(7, 12) * k, h: rand(4, 7) * k,
+        phase: rand(0, TAU), rot: rand(0, TAU), spin: rand(-0.2, 0.2),
+        hue: hues[(Math.random() * hues.length) | 0],
+      });
+    }
+  }
   _ambient(dt) {
     if (this.env === 'kingdom') {
       this._sparkleTimer -= dt;
@@ -570,6 +590,15 @@ export class Game {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
+      if (p.type === 'confetti') {
+        if (p.life < 0) continue; // not started yet
+        p.vy = Math.min(p.vy + p.g * f, p.vmax);
+        p.x += (p.vx + Math.sin(p.life * 0.006 + p.phase) * 0.7 * (p.vmax / 2.6)) * f;
+        p.y += p.vy * f;
+        p.rot += p.spin * f;
+        if (p.life >= p.max) this.particles.splice(i, 1);
+        continue;
+      }
       p.x += p.vx * f;
       p.y += p.vy * f;
       p.vy += 0.03 * f;
@@ -718,6 +747,19 @@ export class Game {
 
   _drawParticles(ctx) {
     for (const p of this.particles) {
+      if (p.type === 'confetti') {
+        if (p.life < 0) continue;
+        const t = p.life / p.max;
+        ctx.save();
+        ctx.globalAlpha = t > 0.8 ? (1 - t) / 0.2 : 1; // fade out at the very end
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.scale(1, Math.cos(p.life * 0.012 + p.phase)); // tumbling flip
+        ctx.fillStyle = `hsl(${p.hue},90%,62%)`;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+        continue;
+      }
       const t = p.life / p.max;
       const a = 1 - t;
       if (p.type === 'dust') {

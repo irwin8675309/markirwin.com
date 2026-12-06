@@ -294,6 +294,7 @@ class App {
       this.ui.showHint('You did it! ⭐ ' + ch.name);
       sound.complete();
       this.game._sparkleBurst();
+      this.game.confettiBurst();
     }
   }
 

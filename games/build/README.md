@@ -22,7 +22,7 @@ No scores, no timers, no lives, no ads, no accounts, no tracking. Everything run
 - **Recolor and copy**: select a block and tap a swatch to change its colour, or tap Copy to duplicate it.
 - **Undo / redo** for every meaningful action.
 - **Save / load** many creations with thumbnails, stored in **IndexedDB**, plus automatic recovery of the last session.
-- **Optional gentle challenges** with friendly illustrations (no stress).
+- **Optional gentle challenges** with friendly illustrations (no stress) and a confetti celebration when one is completed.
 - **Synthesised sound effects** (Web Audio, no audio files) with a sound toggle.
 - **Installable PWA** with offline caching (works after first load, even offline).
 - Fully **responsive**: iPad (landscape first) and iPhone (portrait + landscape), safe‑area aware.
