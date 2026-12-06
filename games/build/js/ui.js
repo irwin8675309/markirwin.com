@@ -140,6 +140,7 @@ export class UI {
       const el = document.createElement('div');
       el.className = 'challenge-card';
       el.dataset.challenge = ch.id;
+      if (this.app.completedChallenges.has(ch.id)) el.classList.add('done');
       el.innerHTML = `<div class="cc-art">${ch.icon}</div><div class="cc-name">${ch.name}</div>`;
       el.addEventListener('pointerdown', (e) => {
         this.app.startChallenge(i);
@@ -183,6 +184,7 @@ export class UI {
 
   _wireSideActions() {
     $('btn-rotate').addEventListener('click', () => this.game.rotateSelected(1));
+    $('btn-duplicate').addEventListener('click', () => this.game.duplicateSelected());
     $('btn-delete').addEventListener('click', () => this.game.deleteSelected());
     $('btn-knock').addEventListener('click', () => this.game.knockDown());
     $('btn-camera').addEventListener('click', () => { this.game.camera.reset(); sound.tap(); this.showHint('Camera reset'); });

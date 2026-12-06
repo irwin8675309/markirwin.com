@@ -27,7 +27,8 @@ class App {
     this.autosaves = { playground: null, kingdom: null };
     this.currentEnv = null;
     this.challengeIndex = -1;
-    this.completedChallenges = new Set();
+    this.completedChallenges = new Set(this._loadDone());
+    this._settledTicks = 0;
     this.soundEnabled = this._loadSetting('build-sound', true);
     this.challengesEnabled = this._loadSetting('build-challenges', true);
     this._autosaveTimer = null;
@@ -36,6 +37,14 @@ class App {
   _loadSetting(key, def) {
     try { const v = localStorage.getItem(key); return v == null ? def : v === '1'; }
     catch (e) { return def; }
+  }
+  _loadDone() {
+    try { return JSON.parse(localStorage.getItem('build-challenges-done') || '[]'); }
+    catch (e) { return []; }
+  }
+  _saveDone() {
+    try { localStorage.setItem('build-challenges-done', JSON.stringify([...this.completedChallenges])); }
+    catch (e) {}
   }
   _saveSetting(key, val) {
     try { localStorage.setItem(key, val ? '1' : '0'); } catch (e) {}
@@ -226,6 +235,7 @@ class App {
   startChallenge(i) {
     if (!this.challengesEnabled) { this.ui.showHint('Challenges are turned off'); return; }
     this.challengeIndex = i;
+    this._settledTicks = 0;
     this.challengeActive = true;
     this.ui.showChallenge(CHALLENGES[i]);
     sound.tap();
@@ -246,10 +256,15 @@ class App {
     if (!this.challengeActive || this.challengeIndex < 0) return;
     const ch = CHALLENGES[this.challengeIndex];
     if (this.completedChallenges.has(ch.id)) return;
+    // Only count a build once it has stopped moving (about a second), so a
+    // collapsing pile can't win a challenge.
+    if (!world.settled) { this._settledTicks = 0; return; }
+    if (++this._settledTicks < 2) return;
     let ok = false;
     try { ok = ch.test(world); } catch (e) { ok = false; }
     if (ok) {
       this.completedChallenges.add(ch.id);
+      this._saveDone();
       this.ui.markChallengeDone(ch.id);
       this.ui.showHint('You did it! ⭐ ' + ch.name);
       sound.complete();

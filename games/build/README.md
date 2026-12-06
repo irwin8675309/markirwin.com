@@ -16,7 +16,7 @@ No scores, no timers, no lives, no ads, no accounts, no tracking. Everything run
 - **27 building pieces** across 5 categories (squares, bricks, triangles, round, special) in 10 bright toy colours.
 - **Decorations & characters**: trees, flowers, clouds, stars, rainbows, flags, windows, doors, castle towers, unicorns, horses, and three original characters — **Ghosty**, **Spin** and **Oakley**.
 - **Touch‑first controls**: tap a piece to drop it in, or drag to place, drag to move, rotate, delete, pinch‑zoom, two‑finger pan, twist to rotate, and a camera reset.
-- **Recolor**: select a block and tap a swatch to change its colour.
+- **Recolor and copy**: select a block and tap a swatch to change its colour, or tap Copy to duplicate it.
 - **Undo / redo** for every meaningful action.
 - **Save / load** many creations with thumbnails, stored in **IndexedDB**, plus automatic recovery of the last session.
 - **Optional gentle challenges** with friendly illustrations (no stress).

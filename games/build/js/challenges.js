@@ -21,7 +21,7 @@ export const CHALLENGES = [
   {
     id: 'tall-tower',
     name: 'Super Tower',
-    text: 'Build a tower taller than the elephant!',
+    text: 'Build a really, really tall tower!',
     icon: ICONS.tower,
     test: (w) => towerHeight(w) >= 6,
   },

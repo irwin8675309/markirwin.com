@@ -134,6 +134,9 @@
       <button class="sbtn" id="btn-rotate" aria-label="Rotate">
         <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>
       </button>
+      <button class="sbtn" id="btn-duplicate" aria-label="Make a copy">
+        <svg viewBox="0 0 24 24"><path d="M8 3h11v13H8zM5 8h3v2H7v9h9v-1h2v3H5z"/></svg>
+      </button>
       <button class="sbtn" id="btn-delete" aria-label="Delete">
         <svg viewBox="0 0 24 24"><path d="M6 7h12l-1 14H7zM9 4h6l1 2H8zM10 11v6M14 11v6"/></svg>
       </button>
@@ -220,7 +223,7 @@
   <div id="reset-modal" class="modal hidden">
     <div class="modal-card">
       <h2 class="modal-title">Start Over?</h2>
-      <p class="modal-sub">This clears the building area.</p>
+      <p class="modal-sub">This clears the building area. Tap Undo to bring it back.</p>
       <div class="modal-actions">
         <button class="mbtn ghost" id="reset-cancel">Keep Building</button>
         <button class="mbtn danger" id="reset-confirm">Clear</button>

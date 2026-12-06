@@ -94,12 +94,13 @@ export class Game {
   }
 
   // ---------- object creation ----------
-  addBlock(defId, wx, wy, colorKey, record = true, avoidOverlap = false) {
+  addBlock(defId, wx, wy, colorKey, record = true, avoidOverlap = false, angle = 0) {
     const def = BLOCK_BY_ID[defId];
     if (!def) return null;
     const color = colorKey ? colorKey : def.color;
     const hex = PALETTE[color] || null;
     const body = createBlockBody(def, wx, wy, hex || undefined);
+    if (angle) Body.setAngle(body, angle);
     // New pieces never appear inside other pieces (that makes them pop out
     // violently): lift the piece until it has clear space.
     if (avoidOverlap) {
@@ -122,6 +123,7 @@ export class Game {
         undo() { self._removeBlockSilent(id); self.selected = null; },
         redo() {
           const b = createBlockBody(def, wx, wy, hex || undefined);
+          if (angle) Body.setAngle(b, angle);
           self.physics.add(b);
           self.blocks.set(id, { id, defId, body: b, color });
           self.selected = { kind: 'block', id };
@@ -155,6 +157,20 @@ export class Game {
       ? this.camera.screenToWorld(0, this.camera.vh * 0.3).y
       : PHYSICS.groundY;
     return this.addDeco(defId, x, y);
+  }
+
+  // Make a copy of the selected piece next to it (undoable).
+  duplicateSelected() {
+    const sel = this.getSelected();
+    if (!sel) return;
+    if (this.selected.kind === 'block') {
+      const b = sel.body;
+      const w = b.bounds.max.x - b.bounds.min.x;
+      this.addBlock(sel.defId, b.position.x + w * 0.6 + 12, b.position.y - 30, sel.color, true, true, b.angle);
+    } else {
+      const o = this.addDeco(sel.defId, sel.x + 70, sel.y);
+      if (o) { o.scale = sel.scale; o.rotation = sel.rotation; }
+    }
   }
 
   // Change the colour of the selected block (undoable).
@@ -415,14 +431,27 @@ export class Game {
   }
 
   // ---------- reset / knock ----------
-  reset() {
-    this._snapshotBeforeReset = this.serialize();
+  _clearWorld() {
     for (const o of this.blocks.values()) this.physics.remove(o.body);
     this.blocks.clear();
     this.decos.clear();
     this.selected = null;
     this.ghost = null;
+  }
+
+  // Clear everything. Undo brings the whole creation back.
+  reset() {
+    const snapshot = this.serialize();
+    const hadObjects = snapshot.blocks.length + snapshot.decos.length > 0;
+    this._clearWorld();
     this.undo.clear();
+    if (hadObjects) {
+      const self = this;
+      this.undo.push({
+        undo() { self._clearWorld(); self._addFromData(snapshot); },
+        redo() { self._clearWorld(); },
+      });
+    }
     sound.tap();
   }
 
@@ -522,7 +551,11 @@ export class Game {
     }
   }
   getChallengeWorld() {
+    const settled = [...this.blocks.values()].every(o =>
+      o.body.isSleeping ||
+      (Math.hypot(o.body.velocity.x, o.body.velocity.y) < 0.4 && Math.abs(o.body.angularVelocity) < 0.03));
     return {
+      settled,
       blocks: [...this.blocks.values()].map(o => ({ body: o.body, defId: o.defId })),
       decorations: [...this.decos.values()],
     };
@@ -536,6 +569,7 @@ export class Game {
       blocks: [...this.blocks.values()].map(o => ({
         defId: o.defId, color: o.color,
         x: o.body.position.x, y: o.body.position.y, a: o.body.angle,
+        rest: o.body.isSleeping ? 1 : 0,
       })),
       decos: [...this.decos.values()].map(o => ({
         defId: o.defId, x: o.x, y: o.y, scale: o.scale, rotation: o.rotation,
@@ -559,6 +593,12 @@ export class Game {
       this.camera.zoom = clamp(data.camera.zoom, CAMERA.minZoom, CAMERA.maxZoom);
       this.camera._clamp();
     }
+    this._addFromData(data);
+  }
+
+  // Add the blocks and decorations from saved data (does not touch the camera
+  // or the undo history).
+  _addFromData(data) {
     for (const b of (data.blocks || [])) {
       const def = BLOCK_BY_ID[b.defId];
       if (!def) continue;
@@ -566,6 +606,9 @@ export class Game {
       const body = createBlockBody(def, b.x, b.y, hex);
       Body.setAngle(body, b.a || 0);
       this.physics.add(body);
+      // Blocks that were resting when saved come back resting, so a saved
+      // tower doesn't wobble or topple just from being opened.
+      if (b.rest) Sleeping.set(body, true);
       const id = uid();
       this.blocks.set(id, { id, defId: b.defId, body, color: b.color });
     }
