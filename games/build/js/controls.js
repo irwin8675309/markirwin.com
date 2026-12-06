@@ -76,9 +76,13 @@ export class Controls {
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const ang = Math.atan2(b.y - a.y, b.x - a.x);
     this.pinch = { dist, mid, ang };
+    this._pinchStartDist = dist;
     this.mode = 'pinch';
     // allow twist-rotate if something is selected
     this._twisting = this.game.beginTwist();
+    // a pinch on top of the selected decoration resizes it instead of zooming
+    const wm = this._world(mid);
+    this._resizing = this.game.beginResize(wm.x, wm.y);
   }
 
   _onMove(e) {
@@ -95,8 +99,12 @@ export class Controls {
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
       const factor = dist / this.pinch.dist;
-      this.game.camera.zoomAt(mid.x, mid.y, factor);
-      this.game.camera.panByScreen(mid.x - this.pinch.mid.x, mid.y - this.pinch.mid.y);
+      if (this._resizing) {
+        this.game.resizeTo(dist / this._pinchStartDist);
+      } else {
+        this.game.camera.zoomAt(mid.x, mid.y, factor);
+        this.game.camera.panByScreen(mid.x - this.pinch.mid.x, mid.y - this.pinch.mid.y);
+      }
       // twist
       if (this._twisting) {
         let da = ang - this.pinch.ang;
@@ -124,6 +132,7 @@ export class Controls {
     this.pointers.delete(e.pointerId);
 
     if (this.mode === 'pinch') {
+      if (this._resizing) { this.game.endResize(); this._resizing = false; }
       if (this._twisting) { this.game.endTwist(); this._twisting = false; }
       if (this.pointers.size === 1) {
         // continue as a pan with the remaining finger

@@ -323,3 +323,4 @@ button {
   margin: 12px 4px 0;
   line-height: 1.4;
 }
+.share-btn { display: block; width: 100%; margin: 4px 0 10px; }

@@ -242,3 +242,5 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Press-and-hold feedback for the grown-ups button */
+#btn-settings.holding { background: #ffe9a8; transform: scale(1.12); }

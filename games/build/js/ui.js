@@ -178,8 +178,29 @@ export class UI {
     this.dom.redo.addEventListener('click', () => this.game.redoAction());
     $('btn-save').addEventListener('click', () => { sound.tap(); this.app.openSave(); });
     $('btn-reset').addEventListener('click', () => { sound.tap(); this._open('reset-modal'); });
-    $('btn-settings').addEventListener('click', () => { sound.tap(); this.app.openSettings(); });
+    this._wireHoldToOpenSettings($('btn-settings'));
     this.dom.sound.addEventListener('click', () => this.app.toggleSound());
+  }
+
+  // The grown-ups panel needs a press-and-hold, so a child can't open it by tapping.
+  _wireHoldToOpenSettings(btn) {
+    let timer = null;
+    const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
+    btn.addEventListener('pointerdown', () => {
+      cancel();
+      btn.classList.add('holding');
+      timer = setTimeout(() => {
+        timer = null;
+        btn.classList.remove('holding');
+        sound.tap();
+        this.app.openSettings();
+      }, 1500);
+    });
+    btn.addEventListener('pointerup', () => {
+      if (timer) { cancel(); this.showHint('Grown-ups: press and hold'); }
+    });
+    btn.addEventListener('pointerleave', cancel);
+    btn.addEventListener('pointercancel', cancel);
   }
 
   _wireSideActions() {
@@ -200,6 +221,11 @@ export class UI {
       });
     });
     $('save-cancel').addEventListener('click', () => this._close('save-modal'));
+    $('save-share').addEventListener('click', () => {
+      const name = this.dom.saveNameInput.value.trim();
+      this._close('save-modal');
+      this.app.sharePicture(name);
+    });
     $('save-confirm').addEventListener('click', () => {
       const name = this.dom.saveNameInput.value.trim();
       this._close('save-modal');

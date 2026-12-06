@@ -326,11 +326,17 @@ export class Game {
     });
   }
 
+  // `before` may hold any of x, y, r (rotation) and scale; only those are restored.
   _recordDecoTransform(sel, before) {
     const id = sel.id, self = this;
-    const after = { x: sel.x, y: sel.y, r: sel.rotation };
+    const after = { x: sel.x, y: sel.y, rotation: sel.rotation, scale: sel.scale };
+    const prev = {};
+    if (before.x != null) { prev.x = before.x; prev.y = before.y; }
+    if (before.r != null) prev.rotation = before.r;
+    if (before.rotation != null) prev.rotation = before.rotation;
+    if (before.scale != null) prev.scale = before.scale;
     this.undo.push({
-      undo() { const o = self.decos.get(id); if (o) Object.assign(o, before); },
+      undo() { const o = self.decos.get(id); if (o) Object.assign(o, prev); },
       redo() { const o = self.decos.get(id); if (o) Object.assign(o, after); },
     });
   }
@@ -392,6 +398,45 @@ export class Game {
         redo() { self.decos.delete(id); self.selected = null; },
       });
     }
+  }
+
+  // ---------- pinch-to-resize the selected decoration ----------
+  // Starts only if the pinch is on top of the selected decoration; otherwise
+  // the pinch zooms the camera as usual.
+  beginResize(wx, wy) {
+    if (!this.selected || this.selected.kind !== 'deco') return false;
+    const sel = this.getSelected();
+    const img = sel && this.decorImages.get(sel.defId);
+    if (!img) return false;
+    const bb = decoBounds(sel, img), pad = 60;
+    if (wx < bb.x - bb.w / 2 - pad || wx > bb.x + bb.w / 2 + pad ||
+        wy < bb.y - bb.h - pad || wy > bb.y + pad) return false;
+    this._scaleBefore = sel.scale || 1;
+    return true;
+  }
+  resizeTo(factor) {
+    const sel = this.getSelected();
+    if (!sel || this._scaleBefore == null) return;
+    sel.scale = clamp(this._scaleBefore * factor, 0.4, 3);
+  }
+  endResize() {
+    const sel = this.getSelected();
+    if (sel && this._scaleBefore != null && Math.abs(sel.scale - this._scaleBefore) > 0.01) {
+      this._recordDecoTransform(sel, { scale: this._scaleBefore });
+    }
+    this._scaleBefore = null;
+  }
+
+  // ---------- picture (for sharing) ----------
+  // Renders one clean frame (no selection outline) and hands back a PNG blob.
+  pictureBlob() {
+    return new Promise((resolve) => {
+      const keep = this.selected, ghost = this.ghost;
+      this.selected = null; this.ghost = null;
+      this.render();
+      this.canvas.toBlob((blob) => resolve(blob), 'image/png');
+      this.selected = keep; this.ghost = ghost;
+    });
   }
 
   // ---------- twist (two-finger) rotation of the selected object ----------

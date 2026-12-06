@@ -207,6 +207,31 @@ class App {
     }
   }
 
+  // Share (or download) a clean picture of what is on screen.
+  async sharePicture(name) {
+    const title = name || 'My Creation';
+    let blob = null;
+    try { blob = await this.game.pictureBlob(); } catch (e) {}
+    if (!blob) { this.ui.showHint('Could not make a picture.'); return; }
+    const safe = title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'My Creation';
+    const file = new File([blob], safe + '.png', { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // they closed the share sheet
+    }
+    // No share sheet on this device: save the picture instead.
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    this.ui.showHint('Picture saved!');
+  }
+
   async openGallery() {
     let list = [];
     try { list = await listCreations(); } catch (e) {}
