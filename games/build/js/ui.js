@@ -7,7 +7,7 @@
 import { BLOCKS, BLOCK_CATEGORIES, renderBlockPreview } from './blocks.js';
 import { DECORATIONS, DECOR_CATEGORIES, decorSrc } from './decorations.js';
 import { CHALLENGES } from './challenges.js';
-import { PALETTE, SUGGESTED_NAMES } from './config.js';
+import { PALETTE, PALETTE_ORDER, SUGGESTED_NAMES } from './config.js';
 import { sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +26,7 @@ export class UI {
     this._wireSideActions();
     this._wireTabs();
     this._wireModals();
+    this._buildColorBar();
 
     this.game.undo.onChange = (canUndo, canRedo) => {
       this.dom.undo.disabled = !canUndo;
@@ -47,6 +48,29 @@ export class UI {
       challengeText: $('challenge-text'),
       galleryGrid: $('gallery-grid'),
       saveNameInput: $('save-name-input'),
+    };
+  }
+
+  // ---------- colour bar (shown while a block is selected) ----------
+  _buildColorBar() {
+    const bar = $('color-bar');
+    bar.innerHTML = '';
+    for (const key of PALETTE_ORDER) {
+      const b = document.createElement('button');
+      b.className = 'swatch';
+      b.dataset.color = key;
+      b.style.background = PALETTE[key];
+      b.setAttribute('aria-label', key);
+      b.addEventListener('click', () => this.game.recolorSelected(key));
+      bar.appendChild(b);
+    }
+    this.game.onSelectionChange = (sel) => {
+      const isBlock = !!sel && sel.kind === 'block';
+      bar.classList.toggle('hidden', !isBlock);
+      if (isBlock) {
+        bar.querySelectorAll('.swatch').forEach(n =>
+          n.classList.toggle('current', n.dataset.color === sel.color));
+      }
     };
   }
 

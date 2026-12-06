@@ -83,6 +83,7 @@ export class Game {
     this._ambient(dt);
     this.render();
     this._maybeChallenge(dt);
+    this._notifySelection();
     requestAnimationFrame(this._loop);
   };
 
@@ -93,12 +94,21 @@ export class Game {
   }
 
   // ---------- object creation ----------
-  addBlock(defId, wx, wy, colorKey, record = true) {
+  addBlock(defId, wx, wy, colorKey, record = true, avoidOverlap = false) {
     const def = BLOCK_BY_ID[defId];
     if (!def) return null;
     const color = colorKey ? colorKey : def.color;
     const hex = PALETTE[color] || null;
     const body = createBlockBody(def, wx, wy, hex || undefined);
+    // New pieces never appear inside other pieces (that makes them pop out
+    // violently): lift the piece until it has clear space.
+    if (avoidOverlap) {
+      const others = this.physics.allBodies();
+      for (let i = 0; i < 80 && Matter.Query.collides(body, others).length; i++) {
+        Body.translate(body, { x: 0, y: -24 });
+      }
+      wx = body.position.x; wy = body.position.y;
+    }
     this.physics.add(body);
     const id = uid();
     const obj = { id, defId, body, color };
@@ -128,6 +138,40 @@ export class Game {
     this.blocks.delete(id);
     if (this.selected && this.selected.id === id) this.selected = null;
     this.physics.wakeAll(); // anything that was resting on it should fall
+  }
+
+  // Drop a piece into the middle of what the child is looking at
+  // (used for a simple tap on a tray item).
+  dropBlockInView(defId, colorKey) {
+    const p = this.camera.screenToWorld(this.camera.vw / 2 + rand(-30, 30), this.camera.vh * 0.28);
+    return this.addBlock(defId, p.x, p.y, colorKey, true, true);
+  }
+  dropDecoInView(defId) {
+    const def = DECOR_BY_ID[defId];
+    if (!def) return null;
+    const x = this.camera.screenToWorld(this.camera.vw / 2 + rand(-60, 60), 0).x;
+    // sky things float up high; everything else stands on the ground
+    const y = def.cat === 'sky'
+      ? this.camera.screenToWorld(0, this.camera.vh * 0.3).y
+      : PHYSICS.groundY;
+    return this.addDeco(defId, x, y);
+  }
+
+  // Change the colour of the selected block (undoable).
+  recolorSelected(colorKey) {
+    if (!this.selected || this.selected.kind !== 'block') return;
+    const o = this.blocks.get(this.selected.id);
+    if (!o || !PALETTE[colorKey] || o.color === colorKey) return;
+    const before = o.color, id = o.id, self = this;
+    const apply = (key) => {
+      const b = self.blocks.get(id);
+      if (!b) return;
+      b.color = key;
+      b.body.plugin = { ...(b.body.plugin || {}), color: PALETTE[key] };
+    };
+    apply(colorKey);
+    sound.place();
+    this.undo.push({ undo() { apply(before); }, redo() { apply(colorKey); } });
   }
 
   addDeco(defId, wx, wy, record = true) {
@@ -458,6 +502,15 @@ export class Game {
       p.vx *= 0.98;
       if (p.life >= p.max) this.particles.splice(i, 1);
     }
+  }
+
+  // Tell the UI when the selection changes (e.g. to show the colour bar).
+  _notifySelection() {
+    const sel = this.getSelected();
+    const key = sel ? this.selected.kind + ':' + this.selected.id + ':' + (sel.color || '') : '';
+    if (key === this._selKey) return;
+    this._selKey = key;
+    if (this.onSelectionChange) this.onSelectionChange(sel ? { kind: this.selected.kind, color: sel.color } : null);
   }
 
   // ---------- challenge ----------

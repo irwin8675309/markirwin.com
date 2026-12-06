@@ -119,7 +119,7 @@ export class Controls {
   }
 
   _onUp(e) {
-    if (this.spawn && e.pointerId === this.spawn.pointerId) { this._spawnUp(e); return; }
+    if (this.spawn && e.pointerId === this.spawn.pointerId) { this._spawnUp(e, e.type === 'pointercancel'); return; }
     if (!this.pointers.has(e.pointerId)) return;
     this.pointers.delete(e.pointerId);
 
@@ -164,9 +164,10 @@ export class Controls {
     const dx = e.clientX - this.spawn.startX, dy = e.clientY - this.spawn.startY;
     if (Math.abs(dx) + Math.abs(dy) > 8) this.spawn.moved = true;
     const r = this.canvas.getBoundingClientRect();
+    const bar = document.getElementById('bottom-bar');
+    const barTop = bar ? bar.getBoundingClientRect().top : r.bottom - 90;
     const inside = e.clientX >= r.left && e.clientX <= r.right &&
-                   e.clientY >= r.top && e.clientY <= r.bottom &&
-                   e.clientY < r.bottom - 90; // not over the tray
+                   e.clientY >= r.top && e.clientY < Math.min(r.bottom, barTop); // not over the tray
     this.spawn.overCanvas = inside && this.spawn.moved;
     if (this.spawn.overCanvas) {
       const w = this.game.camera.screenToWorld(e.clientX - r.left, e.clientY - r.top);
@@ -176,19 +177,21 @@ export class Controls {
     }
   }
 
-  _spawnUp(e) {
+  _spawnUp(e, cancelled = false) {
     if (!this.spawn || e.pointerId !== this.spawn.pointerId) return;
     const s = this.spawn;
     this.spawn = null;
     this.game.clearGhost();
+    if (cancelled) return; // e.g. the browser took the touch to scroll the tray
     if (s.overCanvas) {
       const r = this.canvas.getBoundingClientRect();
       const w = this.game.camera.screenToWorld(e.clientX - r.left, e.clientY - r.top);
-      if (this.game.addBlock) {
-        // decorations vs blocks decided by caller via spawnKind
-        if (s.kind === 'deco') this.game.addDeco(s.defId, w.x, w.y);
-        else this.game.addBlock(s.defId, w.x, w.y, s.color);
-      }
+      if (s.kind === 'deco') this.game.addDeco(s.defId, w.x, w.y);
+      else this.game.addBlock(s.defId, w.x, w.y, s.color, true, true);
+    } else if (!s.moved) {
+      // A simple tap (no drag) drops the piece into the middle of the view.
+      if (s.kind === 'deco') this.game.dropDecoInView(s.defId);
+      else this.game.dropBlockInView(s.defId, s.color);
     }
   }
 
