@@ -105,6 +105,14 @@ export class PhysicsWorld {
     Matter.Sleeping.set(body, false);
   }
 
+  // Wake every sleeping block. Matter doesn't wake blocks when the thing
+  // they rest on is removed or moved away, so they would float in mid-air.
+  wakeAll() {
+    for (const b of Composite.allBodies(this.world)) {
+      if (!b.isStatic && b.isSleeping) Matter.Sleeping.set(b, false);
+    }
+  }
+
   allBodies() { return Composite.allBodies(this.world); }
 
   destroy() {

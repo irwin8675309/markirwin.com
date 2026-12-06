@@ -51,7 +51,7 @@ The game is designed to run from a **repository subdirectory** (e.g. `https://us
 > The app, `manifest.json`, `sw.js`, `assets/`, `css/`, `js/` and `vendor/` must all be committed. `sw.js` must stay at the app root (next to `index.html`).
 
 ### Updating a deployment
-Service workers cache aggressively. After changing files, bump the cache version at the top of `sw.js` (`const CACHE = 'build-v1'` → `'build-v2'`) so returning devices fetch the new assets.
+Code files (HTML, JS, CSS, manifest) are fetched network-first, so updates reach returning devices on their next visit; the cache is only the offline fallback. Bump the cache name at the top of `sw.js` only when you change artwork or icons, which are served cache-first.
 
 ---
 

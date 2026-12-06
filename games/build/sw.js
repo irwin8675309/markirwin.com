@@ -4,7 +4,7 @@
 // own scope, so the game works in a GitHub Pages subdirectory.
 // Versioned cache; bump CACHE when deploying new assets.
 // ============================================================
-const CACHE = 'build-v1';
+const CACHE = 'build-v2';
 const SCOPE = self.registration.scope; // e.g. https://user.github.io/repo/
 
 // Precache list (relative to scope).
@@ -16,6 +16,7 @@ const ASSETS = [
   'css/game.css',
   'css/mobile.css',
   'js/main.js',
+  'js/matter.js',
   'js/config.js',
   'js/utils.js',
   'js/blocks.js',
@@ -73,6 +74,26 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Code files (pages, scripts, styles, manifest) are fetched from the network
+// first so updates reach the device right away; the cache is the offline
+// fallback. Artwork and icons never change, so they are served cache-first.
+const CODE_RE = /\.(?:js|css|html|json)$/;
+const NETWORK_TIMEOUT = 4000; // ms before falling back to the cache on a slow link
+
+function networkFirst(req) {
+  const fromNetwork = fetch(req, { cache: 'no-cache' }).then((res) => {
+    if (res && res.status === 200) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(req, copy));
+    }
+    return res;
+  });
+  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), NETWORK_TIMEOUT));
+  return Promise.race([fromNetwork, timeout]).catch(() =>
+    caches.match(req, { ignoreSearch: true }).then((cached) => cached || fromNetwork)
+  );
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -82,7 +103,7 @@ self.addEventListener('fetch', (e) => {
   // Navigation: network-first, fall back to cached index.
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: 'no-cache' }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(new URL('index.html', SCOPE).href, copy));
         return res;
@@ -91,7 +112,13 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Assets: cache-first, then network (and cache the result).
+  // Code: network-first so updates show up without bumping the cache name.
+  if (CODE_RE.test(url.pathname)) {
+    e.respondWith(networkFirst(req));
+    return;
+  }
+
+  // Artwork and icons: cache-first, then network (and cache the result).
   e.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

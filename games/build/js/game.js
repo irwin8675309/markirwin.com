@@ -127,6 +127,7 @@ export class Game {
     this.physics.remove(o.body);
     this.blocks.delete(id);
     if (this.selected && this.selected.id === id) this.selected = null;
+    this.physics.wakeAll(); // anything that was resting on it should fall
   }
 
   addDeco(defId, wx, wy, record = true) {
@@ -208,6 +209,7 @@ export class Game {
       this._dragBefore = { x: sel.body.position.x, y: sel.body.position.y, a: sel.body.angle };
       this.physics.setStatic(sel.body, true);
       Sleeping.set(sel.body, false);
+      this.physics.wakeAll(); // blocks resting on this one must notice when it moves away
     } else {
       this._dragOffset = { x: sel.x - wx, y: sel.y - wy };
       this._dragBefore = { x: sel.x, y: sel.y, r: sel.rotation };
@@ -235,6 +237,7 @@ export class Game {
     this._dragBefore = null;
     if (this.selected.kind === 'block') {
       this.physics.setStatic(sel.body, false);
+      this.physics.wakeAll();
       const after = { x: sel.body.position.x, y: sel.body.position.y, a: sel.body.angle };
       if (Math.abs(after.x - before.x) > 1 || Math.abs(after.y - before.y) > 1 || Math.abs(after.a - before.a) > 0.01) {
         this._recordTransform(sel, before, after);
@@ -308,6 +311,7 @@ export class Game {
       this.undo.push({
         undo() {
           const b = createBlockBody(BLOCK_BY_ID[defId], pos.x, pos.y);
+          Body.setAngle(b, pos.a); // restore the rotation it had when deleted
           // preserve colour
           b.plugin = { blockId: defId, color: PALETTE[color] || undefined };
           self.physics.add(b);

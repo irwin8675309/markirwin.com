@@ -279,13 +279,13 @@ button {
 }
 .gallery-item .gi-del {
   position: absolute;
-  top: 6px; right: 6px;
-  width: 32px; height: 32px;
+  top: 4px; right: 4px;
+  width: 44px; height: 44px;
   border-radius: 50%;
   background: rgba(255,107,107,0.95);
   color: #fff;
-  font-size: 18px;
-  line-height: 32px;
+  font-size: 22px;
+  line-height: 44px;
   font-weight: 700;
 }
 .gallery-empty {

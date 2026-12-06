@@ -76,13 +76,21 @@ export async function clearCreations() {
 }
 
 // ---- autosave (recovery) -------------------------------------
+// One recovery save per world, so opening an empty world never
+// overwrites the other one's recovery data.
+const autosaveKeyFor = (env) => STORAGE.autosaveKey + '-' + env;
+
 export async function writeAutosave(record) {
   record.updated = Date.now();
-  return tx(STORAGE.storeMeta, 'readwrite', s => reqWrap(s.put(record, STORAGE.autosaveKey)));
+  return tx(STORAGE.storeMeta, 'readwrite', s => reqWrap(s.put(record, autosaveKeyFor(record.env))));
 }
 
-export async function readAutosave() {
-  return tx(STORAGE.storeMeta, 'readonly', s => reqWrap(s.get(STORAGE.autosaveKey)));
+export async function readAutosave(env) {
+  const rec = await tx(STORAGE.storeMeta, 'readonly', s => reqWrap(s.get(autosaveKeyFor(env))));
+  if (rec) return rec;
+  // Older versions kept a single shared save; use it if it belongs to this world.
+  const legacy = await tx(STORAGE.storeMeta, 'readonly', s => reqWrap(s.get(STORAGE.autosaveKey)));
+  return legacy && legacy.env === env ? legacy : null;
 }
 
 export async function clearAutosave() {

@@ -24,7 +24,7 @@ class App {
     this.controls = null;
     this.ui = null;
     this.envStates = { playground: null, kingdom: null };
-    this.autosave = null;
+    this.autosaves = { playground: null, kingdom: null };
     this.currentEnv = null;
     this.challengeIndex = -1;
     this.completedChallenges = new Set();
@@ -53,7 +53,10 @@ class App {
     } catch (e) { /* artwork is optional; game still runs */ }
 
     // recovery data
-    try { this.autosave = await readAutosave(); } catch (e) { this.autosave = null; }
+    this.autosaves = { playground: null, kingdom: null };
+    for (const env of Object.keys(this.autosaves)) {
+      try { this.autosaves[env] = await readAutosave(env); } catch (e) { this.autosaves[env] = null; }
+    }
 
     // create game
     const canvas = $('game');
@@ -107,9 +110,11 @@ class App {
     // decide what to load
     let loadData = data;
     if (!loadData) loadData = this.envStates[envId];
-    if (!loadData && this.autosave && this.autosave.env === envId) {
-      loadData = this.autosave.data;
-      this._recovered = true;
+    const auto = this.autosaves[envId];
+    if (!loadData && auto && auto.data) {
+      loadData = auto.data;
+      // only greet the child if there is actually something to bring back
+      this._recovered = ((auto.data.blocks || []).length + (auto.data.decos || []).length) > 0;
     }
     this.game.load(loadData || null);
     if (!loadData) this.game.camera.reset();
@@ -259,7 +264,7 @@ class App {
   _autosaveNow() {
     if (!this.game || !this.currentEnv) return;
     const payload = { env: this.currentEnv, data: this.game.serialize() };
-    try { writeAutosave(payload); this.autosave = payload; } catch (e) {}
+    try { writeAutosave(payload); this.autosaves[payload.env] = payload; } catch (e) {}
   }
 }
 

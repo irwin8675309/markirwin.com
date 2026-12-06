@@ -247,15 +247,18 @@ export class UI {
       const del = document.createElement('button');
       del.className = 'gi-del';
       del.textContent = '×';
-      del.addEventListener('pointerdown', (e) => {
+      del.setAttribute('aria-label', 'Delete ' + rec.name);
+      // click (not pointerdown) + a confirmation, so a stray touch can't erase a creation
+      del.addEventListener('click', (e) => {
         e.stopPropagation();
-        e.preventDefault();
-        this.app.deleteCreation(rec.id);
+        if (confirm('Delete “' + rec.name + '”? This cannot be undone.')) {
+          this.app.deleteCreation(rec.id);
+        }
       });
       item.appendChild(del);
-      item.addEventListener('pointerdown', (e) => {
+      // click only fires for a real tap, so scrolling the gallery won't open a creation
+      item.addEventListener('click', (e) => {
         if (e.target === del) return;
-        e.preventDefault();
         this.app.loadCreation(rec.id);
       });
       grid.appendChild(item);
