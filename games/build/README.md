@@ -20,6 +20,11 @@ No scores, no timers, no lives, no ads, no accounts, no tracking. Everything run
 - **Resize decorations**: pinch on a selected decoration to make it bigger or smaller.
 - **Grown-ups gate**: the settings button needs a press-and-hold.
 - **Recolor and copy**: select a block and tap a swatch to change its colour, or tap Copy to duplicate it.
+- **Sticky edges** (Settings, on by default): dropped blocks line up with neighbours so towers come out neat.
+- **Day and night**: tap the sun (or use Settings) to switch to a starry night with a moon.
+- **Bouncy Ball and Wrecking Ball** in the round tray. The wrecking ball is about 14x heavier than a square, so it scatters towers.
+- **Battery friendly**: when nothing is moving the game redraws slowly, and only blocks near a change are woken up.
+- **First-screen Grown-ups button**: press and hold to open Settings before entering a world.
 - **Undo / redo** for every meaningful action.
 - **Save / load** many creations with thumbnails, stored in **IndexedDB**, plus automatic recovery of the last session.
 - **Optional gentle challenges** with friendly illustrations (no stress) and a confetti celebration when one is completed.

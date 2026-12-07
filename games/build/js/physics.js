@@ -113,6 +113,28 @@ export class PhysicsWorld {
     }
   }
 
+  // Wake sleeping blocks around `bounds` (a Matter bounds object) and anything
+  // touching them, so a tower loses its support properly while blocks far away
+  // stay asleep. The first ring is generous; after that it follows contacts.
+  wakeNear(bounds, margin = 30) {
+    const all = Composite.allBodies(this.world)
+      .filter(b => !b.isStatic && b.label !== 'ground' && b.label !== 'wall');
+    const touches = (b, r, m) =>
+      b.bounds.min.x <= r.max.x + m && b.bounds.max.x >= r.min.x - m &&
+      b.bounds.min.y <= r.max.y + m && b.bounds.max.y >= r.min.y - m;
+    const seen = new Set();
+    const queue = [bounds];
+    for (let i = 0; i < queue.length; i++) {
+      const m = i === 0 ? margin : 12;
+      for (const b of all) {
+        if (seen.has(b.id) || !touches(b, queue[i], m)) continue;
+        seen.add(b.id);
+        if (b.isSleeping) Matter.Sleeping.set(b, false);
+        queue.push(b.bounds);
+      }
+    }
+  }
+
   allBodies() { return Composite.allBodies(this.world); }
 
   destroy() {

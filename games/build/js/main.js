@@ -31,6 +31,7 @@ class App {
     this._settledTicks = 0;
     this.soundEnabled = this._loadSetting('build-sound', true);
     this.challengesEnabled = this._loadSetting('build-challenges', true);
+    this.snapEnabled = this._loadSetting('build-snap', true);
     this._autosaveTimer = null;
   }
 
@@ -70,6 +71,14 @@ class App {
     // create game
     const canvas = $('game');
     this.game = new Game(canvas, decorImages);
+    this.game.snapEnabled = this.snapEnabled;
+    // any touch, key or resize ends the game's low-power mode straight away
+    const poke = () => this.game.poke();
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'click', 'wheel']) {
+      document.addEventListener(ev, poke, { capture: true, passive: true });
+    }
+    window.addEventListener('resize', poke);
+    window.addEventListener('orientationchange', poke);
     this.controls = new Controls(this.game);
     this.ui = new UI(this.game, this.controls, this);
     this.ui.setSoundIcon(this.soundEnabled);
@@ -176,6 +185,11 @@ class App {
 
   // ---------- settings ----------
   openSettings() { this.ui.openSettingsModal(); }
+  setSnapEnabled(on) {
+    this.snapEnabled = on;
+    this.game.snapEnabled = on;
+    this._saveSetting('build-snap', on);
+  }
   setChallengesEnabled(on) {
     this.challengesEnabled = on;
     this._saveSetting('build-challenges', on);

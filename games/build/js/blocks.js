@@ -64,6 +64,10 @@ export const BLOCKS = [
   { id: 'ci-s',  name: 'Small Circle',  cat: 'round',     color: 'yellow',   shape: { type: 'circle', r: 26 } },
   { id: 'cyl-s', name: 'Small Cylinder',cat: 'round',     color: 'orange',   shape: { type: 'circle', r: 32 } },
   { id: 'cyl-l', name: 'Big Cylinder',  cat: 'round',     color: 'turquoise',shape: { type: 'circle', r: 50 } },
+  { id: 'ball-b', name: 'Bouncy Ball',  cat: 'round',     color: 'red',      shape: { type: 'circle', r: 38 },
+    physics: { restitution: 0.82, friction: 0.25, frictionAir: 0.004 } },
+  { id: 'wreck', name: 'Wrecking Ball', cat: 'round',     color: 'brown',    shape: { type: 'circle', r: 62 },
+    physics: { density: 0.012, restitution: 0.18, friction: 0.4 } },
   { id: 'half',  name: 'Half Circle',   cat: 'round',     color: 'pink',     shape: { type: 'poly', verts: halfCircleVerts(52) } },
   // Special
   { id: 'arch',  name: 'Arch',          cat: 'special',   color: 'brown',    shape: { type: 'compound', parts: [
@@ -101,6 +105,7 @@ export function createBlockBody(def, x, y, colorHex) {
     frictionAir: PHYSICS.frictionAir,
     density: PHYSICS.density,
     slop: 0.02,
+    ...(def.physics || {}), // some pieces (balls) are bouncier or heavier
   };
   const s = def.shape;
   let body;

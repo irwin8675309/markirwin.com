@@ -40,7 +40,16 @@ function cloudLayer(ctx, cam, factor, yBase, count, spread, scale) {
   }
 }
 
+let NIGHT = false; // set per frame by drawBackground
+
+// Where the sun (or the moon at night) is drawn, in screen pixels.
+export function sunSpot(cam, envId) {
+  if (envId === 'kingdom') return { x: cam.vw * 0.15 - cam.x * 0.02 * cam.zoom, y: cam.vh * 0.16, r: 38 };
+  return { x: cam.vw * 0.82 - cam.x * 0.02 * cam.zoom, y: cam.vh * 0.16, r: 42 };
+}
+
 function drawSun(ctx, cam, x, y, r) {
+  if (NIGHT) return; // the moon is drawn later, over the night tint
   const g = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 2.2);
   g.addColorStop(0, 'rgba(255,240,170,0.95)');
   g.addColorStop(0.5, 'rgba(255,225,120,0.5)');
@@ -63,8 +72,8 @@ function drawPlayground(ctx, cam) {
   ctx.fillRect(0, 0, vw, vh);
 
   // sun (screen-ish, slight parallax)
-  const sunX = vw * 0.82 - cam.x * 0.02 * zoom;
-  drawSun(ctx, cam, sunX, vh * 0.16, 42);
+  const sp = sunSpot(cam, 'playground');
+  drawSun(ctx, cam, sp.x, sp.y, sp.r);
 
   // clouds behind
   cloudLayer(ctx, cam, 0.25, vh * 0.22, 7, 1600, 1.0);
@@ -119,7 +128,8 @@ function drawKingdom(ctx, cam) {
   ctx.restore();
 
   // sun / moon glow
-  drawSun(ctx, cam, vw * 0.15 - cam.x * 0.02 * zoom, vh * 0.16, 38);
+  const sp = sunSpot(cam, 'kingdom');
+  drawSun(ctx, cam, sp.x, sp.y, sp.r);
 
   cloudLayer(ctx, cam, 0.25, vh * 0.24, 6, 1700, 0.9);
 
@@ -167,13 +177,44 @@ function drawKingdom(ctx, cam) {
 }
 
 // Public: draw background in SCREEN space.
-export function drawBackground(ctx, cam, envId) {
+export function drawBackground(ctx, cam, envId, night = false) {
+  NIGHT = !!night;
   if (envId === 'kingdom') drawKingdom(ctx, cam);
   else drawPlayground(ctx, cam);
+  if (night) drawNightSky(ctx, cam, envId);
+}
+
+// Deep blue tint, twinkling stars and a moon over the daytime scenery.
+function drawNightSky(ctx, cam, envId) {
+  const { vw, vh } = cam;
+  ctx.fillStyle = 'rgba(14,20,78,0.58)';
+  ctx.fillRect(0, 0, vw, vh);
+  const t = performance.now() * 0.001;
+  ctx.save();
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 70; i++) {
+    const sx = seeded(i * 4.7 + 1) * vw;
+    const sy = seeded(i * 9.3 + 2) * vh * 0.62;
+    ctx.globalAlpha = (0.35 + 0.65 * Math.abs(Math.sin(t * 0.9 + i * 1.7))) * 0.9;
+    ctx.beginPath(); ctx.arc(sx, sy, 1 + seeded(i * 1.9) * 1.8, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  const m = sunSpot(cam, envId);
+  const glow = ctx.createRadialGradient(m.x, m.y, m.r * 0.5, m.x, m.y, m.r * 2.6);
+  glow.addColorStop(0, 'rgba(235,240,255,0.5)');
+  glow.addColorStop(1, 'rgba(235,240,255,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(m.x, m.y, m.r * 2.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#f6f3e4';
+  ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(190,190,205,0.55)';
+  for (const [dx, dy, rr] of [[-0.35, -0.2, 0.2], [0.25, 0.1, 0.26], [-0.1, 0.4, 0.14]]) {
+    ctx.beginPath(); ctx.arc(m.x + dx * m.r, m.y + dy * m.r, rr * m.r, 0, TAU); ctx.fill();
+  }
 }
 
 // Ground drawn in WORLD space (camera transform already applied).
-export function drawGround(ctx, cam, envId) {
+export function drawGround(ctx, cam, envId, night = false) {
   const left = cam.x - cam.vw / (2 * cam.zoom) - 200;
   const right = cam.x + cam.vw / (2 * cam.zoom) + 200;
   const gy = PHYSICS.groundY;
@@ -219,5 +260,10 @@ export function drawGround(ctx, cam, envId) {
       ctx.moveTo(x, gy); ctx.lineTo(x + 3, gy - 8);
       ctx.stroke();
     }
+  }
+
+  if (night) {
+    ctx.fillStyle = 'rgba(14,20,78,0.42)';
+    ctx.fillRect(left, gy - 10, right - left, bottom - gy + 10);
   }
 }

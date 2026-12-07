@@ -13,7 +13,7 @@ import { Camera } from './camera.js';
 import { UndoStack } from './undo.js';
 import { createBlockBody, drawBlock, drawBlockShape, BLOCK_BY_ID } from './blocks.js';
 import { drawDecoration, DECOR_BY_ID, decoBounds } from './decorations.js';
-import { drawBackground, drawGround } from './environments.js';
+import { drawBackground, drawGround, sunSpot } from './environments.js';
 import { sound } from './sound.js';
 
 const { Body, Sleeping } = Matter;
@@ -33,6 +33,10 @@ export class Game {
     this.selected = null;        // {kind, id}
     this.ghost = null;           // {defId, color, x, y} while spawning
     this.particles = [];
+    this.night = false;
+    this.snapEnabled = true;
+    this._lastInput = performance.now();
+    this._wakeTimer = null;
     this.running = false;
     this._last = 0;
     this._sparkleTimer = 0;
@@ -73,8 +77,34 @@ export class Game {
   }
   stop() { this.running = false; }
 
+  // Call when anything might have changed (input, edits, loading) so the
+  // game leaves its low-power mode straight away.
+  poke() {
+    this._lastInput = performance.now();
+    if (this._wakeTimer) {
+      clearTimeout(this._wakeTimer);
+      this._wakeTimer = null;
+      requestAnimationFrame(this._loop);
+    }
+  }
+
+  // "Calm" = nothing is moving, animating or being touched. The game then
+  // redraws about 9 times a second instead of 60, which saves battery.
+  _isCalm(now) {
+    if (now - this._lastInput < 1500) return false;
+    if (this.particles.length || this.ghost || this._dragBefore) return false;
+    for (const o of this.blocks.values()) {
+      if (!o.body.isStatic && !o.body.isSleeping) return false;
+    }
+    return true;
+  }
+
   _loop = (now) => {
     if (!this.running) return;
+    if (this._isCalm(now) && now - this._last < 90) {
+      this._wakeTimer = setTimeout(() => { this._wakeTimer = null; requestAnimationFrame(this._loop); }, 100);
+      return;
+    }
     let dt = now - this._last;
     this._last = now;
     if (dt > 100) dt = 100;
@@ -89,12 +119,14 @@ export class Game {
 
   // ---------- environment ----------
   setEnvironment(env) {
+    this.poke();
     this.env = env;
     if (env === 'kingdom') this._sparkleBurst();
   }
 
   // ---------- object creation ----------
   addBlock(defId, wx, wy, colorKey, record = true, avoidOverlap = false, angle = 0) {
+    this.poke();
     const def = BLOCK_BY_ID[defId];
     if (!def) return null;
     const color = colorKey ? colorKey : def.color;
@@ -104,6 +136,7 @@ export class Game {
     // New pieces never appear inside other pieces (that makes them pop out
     // violently): lift the piece until it has clear space.
     if (avoidOverlap) {
+      this._snapBody(body, true);
       const others = this.physics.allBodies();
       for (let i = 0; i < 80 && Matter.Query.collides(body, others).length; i++) {
         Body.translate(body, { x: 0, y: -24 });
@@ -136,10 +169,11 @@ export class Game {
   _removeBlockSilent(id) {
     const o = this.blocks.get(id);
     if (!o) return;
+    const area = { min: { ...o.body.bounds.min }, max: { ...o.body.bounds.max } };
     this.physics.remove(o.body);
     this.blocks.delete(id);
     if (this.selected && this.selected.id === id) this.selected = null;
-    this.physics.wakeAll(); // anything that was resting on it should fall
+    this.physics.wakeNear(area); // anything that was resting on it should fall
   }
 
   // Drop a piece into the middle of what the child is looking at
@@ -159,6 +193,73 @@ export class Game {
     return this.addDeco(defId, x, y);
   }
 
+  // ---------- day / night ----------
+  setNight(on) {
+    this.night = !!on;
+    this.poke();
+    if (this.onNightChange) this.onNightChange(this.night);
+  }
+  toggleNight() { this.setNight(!this.night); sound.tap(); }
+  // Is this screen point on the sun / moon?
+  sunHit(sx, sy) {
+    const s = sunSpot(this.camera, this.env);
+    return Math.hypot(sx - s.x, sy - s.y) <= s.r * 1.35;
+  }
+
+  // ---------- sticky edges ----------
+  // Nudge a (not yet moving) piece so its edges line up with nearby pieces.
+  // `falling` = a new piece about to drop: only line it up sideways with the
+  // piece it will land on.
+  _snapBody(body, falling = false) {
+    if (!this.snapEnabled) return;
+    const q = Math.PI / 2;
+    const rem = ((body.angle % q) + q) % q;
+    if (rem > 0.05 && rem < q - 0.05) return; // only upright / sideways pieces
+    const T = 26 / this.camera.zoom;
+    const b = body.bounds;
+    const near = (d) => Math.abs(d) < T;
+    const pick = (cur, d) => (cur === null || Math.abs(d) < Math.abs(cur)) ? d : cur;
+    const others = this.physics.allBodies().filter(o =>
+      o !== body && o.label !== 'ground' && o.label !== 'wall');
+    let dx = null, dy = null, below = null, belowGap = Infinity;
+    for (const o of others) {
+      const ob = o.bounds;
+      const hOver = Math.min(b.max.x, ob.max.x) - Math.max(b.min.x, ob.min.x);
+      const vOver = Math.min(b.max.y, ob.max.y) - Math.max(b.min.y, ob.min.y);
+      const gap = ob.min.y - b.max.y; // > 0: it is below me
+      if (falling) {
+        if (gap >= -4 && gap < belowGap && hOver > -T) { belowGap = gap; below = ob; }
+        continue;
+      }
+      if (vOver > 8) { // side by side: close the gap
+        const l = ob.max.x - b.min.x, r = ob.min.x - b.max.x;
+        if (near(l)) dx = pick(dx, l);
+        if (near(r)) dx = pick(dx, r);
+      }
+      if (hOver > -T && near(gap)) { // sitting on top of it
+        dy = pick(dy, gap);
+        if (!below || Math.abs(gap) < Math.abs(below.min.y - b.max.y)) below = ob;
+      }
+    }
+    if (below) { // line up with the piece underneath: centres first, then edges
+      let ax = null;
+      for (const c of [(below.min.x + below.max.x) / 2 - (b.min.x + b.max.x) / 2,
+                       below.min.x - b.min.x, below.max.x - b.max.x]) {
+        if (near(c)) ax = pick(ax, c);
+      }
+      if (ax !== null) dx = ax;
+    }
+    const mx = dx !== null && near(dx) ? dx : 0;
+    const my = (!falling && dy !== null && near(dy)) ? dy : 0;
+    if (!mx && !my) return;
+    Body.translate(body, { x: mx, y: my });
+    // never snap into another piece
+    const hits = Matter.Query.collides(body, others);
+    if (hits.some(h => (h.depth || (h.collision && h.collision.depth) || 0) > 1.5)) {
+      Body.translate(body, { x: -mx, y: -my });
+    }
+  }
+
   // Make a copy of the selected piece next to it (undoable).
   duplicateSelected() {
     const sel = this.getSelected();
@@ -175,6 +276,7 @@ export class Game {
 
   // Change the colour of the selected block (undoable).
   recolorSelected(colorKey) {
+    this.poke();
     if (!this.selected || this.selected.kind !== 'block') return;
     const o = this.blocks.get(this.selected.id);
     if (!o || !PALETTE[colorKey] || o.color === colorKey) return;
@@ -191,6 +293,7 @@ export class Game {
   }
 
   addDeco(defId, wx, wy, record = true) {
+    this.poke();
     const def = DECOR_BY_ID[defId];
     if (!def) return null;
     const id = uid();
@@ -269,7 +372,7 @@ export class Game {
       this._dragBefore = { x: sel.body.position.x, y: sel.body.position.y, a: sel.body.angle };
       this.physics.setStatic(sel.body, true);
       Sleeping.set(sel.body, false);
-      this.physics.wakeAll(); // blocks resting on this one must notice when it moves away
+      this.physics.wakeNear(sel.body.bounds); // blocks resting on this one must notice when it moves away
     } else {
       this._dragOffset = { x: sel.x - wx, y: sel.y - wy };
       this._dragBefore = { x: sel.x, y: sel.y, r: sel.rotation };
@@ -296,8 +399,9 @@ export class Game {
     const before = this._dragBefore;
     this._dragBefore = null;
     if (this.selected.kind === 'block') {
+      this._snapBody(sel.body, false);
       this.physics.setStatic(sel.body, false);
-      this.physics.wakeAll();
+      this.physics.wakeNear(sel.body.bounds);
       const after = { x: sel.body.position.x, y: sel.body.position.y, a: sel.body.angle };
       if (Math.abs(after.x - before.x) > 1 || Math.abs(after.y - before.y) > 1 || Math.abs(after.a - before.a) > 0.01) {
         this._recordTransform(sel, before, after);
@@ -314,8 +418,10 @@ export class Game {
     const apply = (t) => {
       const o = self.blocks.get(id);
       if (!o) return;
+      const old = { min: { ...o.body.bounds.min }, max: { ...o.body.bounds.max } };
       Body.setPosition(o.body, { x: t.x, y: t.y });
       Body.setAngle(o.body, t.a);
+      self.physics.wakeNear(old);
       Body.setVelocity(o.body, { x: 0, y: 0 });
       Body.setAngularVelocity(o.body, 0);
       Sleeping.set(o.body, false);
@@ -366,6 +472,7 @@ export class Game {
   }
 
   deleteSelected() {
+    this.poke();
     const sel = this.getSelected();
     if (!sel) return;
     if (this.selected.kind === 'block') {
@@ -486,6 +593,7 @@ export class Game {
 
   // Clear everything. Undo brings the whole creation back.
   reset() {
+    this.poke();
     const snapshot = this.serialize();
     const hadObjects = snapshot.blocks.length + snapshot.decos.length > 0;
     this._clearWorld();
@@ -501,6 +609,7 @@ export class Game {
   }
 
   knockDown() {
+    this.poke();
     const bodies = [...this.blocks.values()].map(o => o.body).filter(b => !b.isStatic);
     if (!bodies.length) return;
     for (const b of bodies) {
@@ -639,6 +748,7 @@ export class Game {
   serialize() {
     return {
       env: this.env,
+      night: this.night ? 1 : 0,
       camera: { x: this.camera.x, y: this.camera.y, zoom: this.camera.zoom },
       blocks: [...this.blocks.values()].map(o => ({
         defId: o.defId, color: o.color,
@@ -652,6 +762,7 @@ export class Game {
   }
 
   load(data) {
+    this.poke();
     // clear
     for (const o of this.blocks.values()) this.physics.remove(o.body);
     this.blocks.clear();
@@ -661,6 +772,7 @@ export class Game {
     this.undo.clear();
     if (!data) return;
     this.env = data.env || this.env;
+    this.night = !!data.night;
     if (data.camera) {
       this.camera.x = data.camera.x;
       this.camera.y = data.camera.y;
@@ -708,11 +820,11 @@ export class Game {
     const { vw, vh } = this.camera;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     // background (screen space)
-    drawBackground(ctx, this.camera, this.env);
+    drawBackground(ctx, this.camera, this.env, this.night);
 
     ctx.save();
     this.camera.apply(ctx);
-    drawGround(ctx, this.camera, this.env);
+    drawGround(ctx, this.camera, this.env, this.night);
 
     // back decorations (nature + sky)
     for (const o of this.decos.values()) {

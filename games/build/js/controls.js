@@ -66,6 +66,8 @@ export class Controls {
     } else {
       this.mode = 'pan';
       this.game.clearSelection();
+      // a quick tap on the sun / moon switches between day and night
+      this._sunTap = this.game.sunHit(p.x, p.y) ? { x: p.x, y: p.y } : null;
     }
   }
 
@@ -149,6 +151,11 @@ export class Controls {
     }
 
     if (e.pointerId === this.activeId) {
+      if (this.mode === 'pan' && this._sunTap) {
+        const up = this._pt(e);
+        if (Math.hypot(up.x - this._sunTap.x, up.y - this._sunTap.y) < 10) this.game.toggleNight();
+      }
+      this._sunTap = null;
       if (this.mode === 'drag') this.game.endDrag();
       this.mode = 'idle';
       this.activeId = null;

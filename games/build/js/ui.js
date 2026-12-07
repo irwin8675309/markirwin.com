@@ -179,6 +179,7 @@ export class UI {
     $('btn-save').addEventListener('click', () => { sound.tap(); this.app.openSave(); });
     $('btn-reset').addEventListener('click', () => { sound.tap(); this._open('reset-modal'); });
     this._wireHoldToOpenSettings($('btn-settings'));
+    this._wireHoldToOpenSettings($('env-settings-btn'));
     this.dom.sound.addEventListener('click', () => this.app.toggleSound());
   }
 
@@ -237,6 +238,8 @@ export class UI {
     $('settings-close').addEventListener('click', () => this._close('settings-modal'));
     $('setting-sound').addEventListener('change', (e) => this.app.setSoundEnabled(e.target.checked));
     $('setting-challenges').addEventListener('change', (e) => this.app.setChallengesEnabled(e.target.checked));
+    $('setting-snap').addEventListener('change', (e) => this.app.setSnapEnabled(e.target.checked));
+    $('setting-night').addEventListener('change', (e) => this.game.setNight(e.target.checked));
     $('setting-clear').addEventListener('click', () => {
       if (confirm('Delete ALL saved creations? This cannot be undone.')) {
         this.app.clearAllCreations();
@@ -273,6 +276,8 @@ export class UI {
   openSettingsModal() {
     $('setting-sound').checked = this.app.soundEnabled;
     $('setting-challenges').checked = this.app.challengesEnabled;
+    $('setting-snap').checked = this.app.snapEnabled;
+    $('setting-night').checked = this.game.night;
     this._open('settings-modal');
   }
   closeGallery() { this._close('gallery-modal'); }

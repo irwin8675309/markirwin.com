@@ -86,6 +86,11 @@
       </div>
       <button id="env-gallery-btn" class="ghost-btn">My Creations</button>
     </div>
+    <!-- grown-ups settings: press and hold (also reachable on phones held upright) -->
+    <button id="env-settings-btn" class="env-gear" aria-label="Grown-ups settings: press and hold">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4-2 .5.5 2-1.5 1.5-2-.5L15 18l-2 .5L12 21l-1-2.5L9 18l-2 .5L5.5 17 5 15l-2-.5L2.5 12 5 11.5 5.5 9 7 7.5l2 .5L11 6l1-2 1 2 2 2.5 2-.5L18.5 9 19 11z"/></svg>
+      <span>Grown-ups: hold</span>
+    </button>
   </div>
 
   <!-- ===================== GAME ===================== -->
@@ -210,6 +215,14 @@
         <label class="setting-row">
           <span>Show Challenges</span>
           <input type="checkbox" id="setting-challenges" checked />
+        </label>
+        <label class="setting-row">
+          <span>Sticky Edges (blocks line up)</span>
+          <input type="checkbox" id="setting-snap" checked />
+        </label>
+        <label class="setting-row">
+          <span>Night Mode (also: tap the sun)</span>
+          <input type="checkbox" id="setting-night" />
         </label>
         <button class="setting-row danger" id="setting-clear">Delete All Saved Creations</button>
         <p class="settings-note">Build has no ads, no purchases, no accounts, and collects no data. Everything stays on this device.</p>
