@@ -57,6 +57,27 @@
   .sbtn { width: 46px; height: 46px; }
   .sbtn svg { width: 24px; height: 24px; }
 
+  /* Colour swatches move to a two-column panel on the left so they never
+     cover the tray or the Rotate/Copy/Delete buttons on a short screen. */
+  .color-bar {
+    position: fixed;
+    left: calc(8px + var(--safe-left, 0px));
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    grid-template-columns: repeat(2, 32px);
+    grid-template-rows: repeat(5, 32px);
+    grid-auto-flow: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 22px;
+    background: rgba(255,255,255,0.85);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+    overflow: visible;
+    z-index: 31;
+  }
+  .color-bar.hidden { display: none; }
+  .swatch { width: 32px; height: 32px; border-width: 2px; margin: 0 !important; }
   .tray { min-height: 72px; padding: 4px 10px calc(6px + var(--safe-bottom)); }
   .tray-item { width: 58px; height: 58px; }
   .tray-item canvas { width: 46px; height: 46px; }

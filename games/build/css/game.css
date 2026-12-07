@@ -105,10 +105,12 @@
 }
 .color-bar::-webkit-scrollbar { display: none; }
 .color-bar.hidden { display: none; }
+/* centre the row, but stay scrollable from the left edge when it overflows */
+.swatch:first-child { margin-left: auto; }
+.swatch:last-child { margin-right: auto; }
 .swatch {
   flex: 0 0 auto;
   width: 38px; height: 38px;
-  margin: 0 auto;
   border-radius: 50%;
   border: 3px solid #fff;
   box-shadow: 0 2px 0 rgba(0,0,0,0.18);
