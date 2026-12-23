@@ -50,8 +50,27 @@
   .spacer { width: 72px; }
   main { flex: 1 1 auto; min-height: 0; position: relative; }
 
+  /* Level buttons */
+  .levels { position: sticky; top: 0; z-index: 2; padding: 8px 0 14px; display: flex; justify-content: center; gap: clamp(12px, 3vw, 30px); margin: 0 -16px 18px; padding: 10px 16px 16px;
+    background-color: #f4dcf7; background-image: linear-gradient(160deg, #ffd6f0, #d6e8ff 55%, #fff4c2); background-attachment: fixed; background-size: 100% 100%; box-shadow: 0 6px 10px -8px rgba(106,31,181,.45); }
+  .lvl {
+    border: 5px solid #8a2be2; background: #fff; color: #3a2a5a;
+    border-radius: 26px; box-shadow: 0 6px 0 #6a1fb5;
+    font: inherit; font-weight: bold; cursor: pointer;
+    width: clamp(110px, 20vw, 170px); min-height: 104px; padding: 6px 8px 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    transition: transform .08s;
+  }
+  .lvl:active { transform: translateY(3px); box-shadow: 0 2px 0 #6a1fb5; }
+  .lvl .num { font-size: clamp(2.2rem, 5vw, 3rem); line-height: 1; color: #8a2be2; }
+  .lvl .stars { height: 1.9rem; display: block; }
+  .lvl[aria-pressed="true"] { background: #8a2be2; border-color: #6a1fb5; }
+  .lvl[aria-pressed="true"] .num { color: #fff; }
+  .lvl-badge { display: inline-flex; align-items: center; margin-left: 14px; vertical-align: middle; }
+  .lvl-badge .stars { height: 1.5rem; }
+
   /* Picture picker */
-  #picker { position: absolute; inset: 0; overflow: auto; touch-action: pan-y; padding: 6px 16px 24px; }
+  #picker { position: absolute; inset: 0; overflow: auto; touch-action: pan-y; padding: 0 16px 24px; }
   .cards {
     display: grid; gap: 20px; justify-content: center;
     grid-template-columns: repeat(auto-fit, minmax(190px, 230px));
@@ -139,10 +158,13 @@
   </button>
 </header>
 <main>
-  <section id="picker"><div class="cards" id="cards"></div></section>
+  <section id="picker">
+    <div class="levels" id="levels" role="group" aria-label="Difficulty level"></div>
+    <div class="cards" id="cards"></div>
+  </section>
   <section id="play">
     <div id="stage">
-      <svg id="board" viewBox="0 0 1000 1000" aria-label="Connect the dots board"></svg>
+      <svg id="board" viewBox="-40 -40 1080 1080" aria-label="Connect the dots board"></svg>
       <div class="banner" id="banner">Yay!</div>
     </div>
   </section>
@@ -162,34 +184,154 @@
 (function () {
   "use strict";
 
-  // ---------- Pictures (original shapes, 1000x1000 board) ----------
-  function star(cx, cy, R, r, n) {
-    var p = [];
-    for (var i = 0; i < n * 2; i++) {
-      var a = -Math.PI / 2 + i * Math.PI / n;
-      var rr = i % 2 ? r : R;
-      p.push([Math.round(cx + rr * Math.cos(a)), Math.round(cy + rr * Math.sin(a))]);
-    }
-    return p;
-  }
-  var PICTURES = [
-    { id: "star", name: "Star", fill: "#ffd84d", dots: star(500, 520, 380, 160, 5),
-      extras: '<circle cx="440" cy="500" r="16" fill="#3a2a5a"/><circle cx="560" cy="500" r="16" fill="#3a2a5a"/><path d="M445 555q55 50 110 0" fill="none" stroke="#3a2a5a" stroke-width="12" stroke-linecap="round"/><circle cx="405" cy="545" r="18" fill="#ff9ec7" opacity=".8"/><circle cx="595" cy="545" r="18" fill="#ff9ec7" opacity=".8"/>' },
-    { id: "heart", name: "Heart", fill: "#ff7bac", dots: [[538,336],[712,269],[857,387],[825,573],[688,712],[545,846],[454,846],[312,711],[175,572],[143,387],[288,268],[462,337]],
-      extras: '<circle cx="420" cy="470" r="18" fill="#3a2a5a"/><circle cx="580" cy="470" r="18" fill="#3a2a5a"/><path d="M430 530q70 60 140 0" fill="none" stroke="#3a2a5a" stroke-width="12" stroke-linecap="round"/><circle cx="370" cy="520" r="20" fill="#ff4f8b" opacity=".6"/><circle cx="630" cy="520" r="20" fill="#ff4f8b" opacity=".6"/>' },
-    { id: "house", name: "House", fill: "#ffe3a3", dots: [[500,120],[860,430],[760,430],[760,880],[600,880],[600,680],[400,680],[400,880],[240,880],[240,430],[140,430]],
-      extras: '<path d="M140 430L500 120L860 430" fill="#ff8a65" stroke="#ff8a65" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/><rect x="400" y="680" width="200" height="200" fill="#b07cff"/><circle cx="565" cy="785" r="12" fill="#ffd84d"/><rect x="285" y="500" width="110" height="110" rx="12" fill="#9ad8ff" stroke="#6a1fb5" stroke-width="8"/><rect x="605" y="500" width="110" height="110" rx="12" fill="#9ad8ff" stroke="#6a1fb5" stroke-width="8"/>' },
-    { id: "fish", name: "Fish", fill: "#6fd3f5", dots: [[130,500],[290,330],[520,270],[720,350],[880,220],[840,500],[880,780],[720,650],[520,730],[290,670]],
-      extras: '<circle cx="290" cy="470" r="26" fill="#fff"/><circle cx="284" cy="470" r="14" fill="#3a2a5a"/><path d="M250 545q40 30 80 0" fill="none" stroke="#3a2a5a" stroke-width="10" stroke-linecap="round"/><path d="M470 330q60 170 0 340" fill="none" stroke="#3a8fd1" stroke-width="10" stroke-linecap="round" opacity=".7"/><circle cx="560" cy="480" r="22" fill="#bdeaff" opacity=".8"/><circle cx="620" cy="540" r="16" fill="#bdeaff" opacity=".8"/>' },
-    { id: "boat", name: "Boat", fill: "#ff9f6b", dots: [[170,600],[360,600],[500,140],[680,600],[850,600],[760,830],[500,830],[240,830]],
-      extras: '<path d="M360 600L500 140L680 600Z" fill="#fff6c9"/><path d="M500 140L500 600" stroke="#6a1fb5" stroke-width="8"/><path d="M170 600H850L760 830H240Z" fill="#ff9f6b"/><circle cx="420" cy="715" r="22" fill="#fff" stroke="#6a1fb5" stroke-width="7"/><path d="M60 880q60-30 120 0t120 0t120 0t120 0t120 0t120 0t120 0" fill="none" stroke="#5aa9ff" stroke-width="14" stroke-linecap="round"/>' },
-    { id: "rocket", name: "Rocket", fill: "#f4f0ff", dots: [[500,80],[640,260],[640,600],[760,760],[640,720],[560,860],[440,860],[360,720],[240,760],[360,600],[360,260]],
-      extras: '<path d="M500 80Q640 200 640 300H360Q360 200 500 80Z" fill="#ff6b8b"/><path d="M360 600L240 760L360 720Z M640 600L760 760L640 720Z" fill="#ff6b8b"/><circle cx="500" cy="400" r="80" fill="#9ad8ff" stroke="#6a1fb5" stroke-width="10"/><circle cx="475" cy="375" r="20" fill="#fff" opacity=".8"/><path d="M440 860q20 90 60 120q40-30 60-120Z" fill="#ffb347"/><path d="M470 860q10 50 30 70q20-20 30-70Z" fill="#ffe066"/>' },
-    { id: "unicorn", name: "Unicorn", fill: "#ffffff", dots: [[120,470],[230,330],[250,120],[340,290],[420,170],[450,320],[560,300],[740,300],[860,380],[930,330],[950,520],[860,560],[850,880],[770,880],[740,640],[520,660],[500,880],[420,880],[380,600],[230,560]],
-      extras: '<path d="M230 330L250 120L340 290Z" fill="#ffd84d"/><path d="M340 290L420 170L450 320L560 300L520 380L440 360L380 400Z" fill="#ff9ec7"/><path d="M860 380L930 330L950 520L860 560Z" fill="#b9a3ff"/><circle cx="270" cy="400" r="16" fill="#3a2a5a"/><circle cx="190" cy="490" r="8" fill="#3a2a5a"/><path d="M215 520q25 18 50 4" fill="none" stroke="#3a2a5a" stroke-width="8" stroke-linecap="round"/><circle cx="250" cy="455" r="18" fill="#ff9ec7" opacity=".7"/><path d="M420 880V800M500 880V800M770 880V800M850 880V800" stroke="#b9a3ff" stroke-width="10"/>' }
+  // ---------- Pictures: four difficulty levels (original shapes, 1000x1000 board) ----------
+  // Generated by tools/levels/build.cjs.
+  var LEVELS = [
+    // Level 1
+    [
+      { id: "star", name: "Star", fill: "#ffd84d",
+        dots: [[500,140],[594,391],[861,403],[652,569],[723,827],[500,680],[277,827],[348,569],[139,403],[406,391]],
+        extras: "<circle cx=\"440\" cy=\"500\" r=\"16\" fill=\"#3a2a5a\"/><circle cx=\"560\" cy=\"500\" r=\"16\" fill=\"#3a2a5a\"/><path d=\"M445 555q55 50 110 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"12\" stroke-linecap=\"round\"/><circle cx=\"405\" cy=\"545\" r=\"18\" fill=\"#ff9ec7\" opacity=\".8\"/><circle cx=\"595\" cy=\"545\" r=\"18\" fill=\"#ff9ec7\" opacity=\".8\"/>" },
+      { id: "heart", name: "Heart", fill: "#ff7bac",
+        dots: [[560,350],[712,269],[857,387],[825,573],[688,712],[545,846],[454,846],[312,711],[175,572],[143,387],[288,268],[440,350]],
+        extras: "<circle cx=\"420\" cy=\"470\" r=\"18\" fill=\"#3a2a5a\"/><circle cx=\"580\" cy=\"470\" r=\"18\" fill=\"#3a2a5a\"/><path d=\"M430 530q70 60 140 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"12\" stroke-linecap=\"round\"/><circle cx=\"370\" cy=\"520\" r=\"20\" fill=\"#ff4f8b\" opacity=\".6\"/><circle cx=\"630\" cy=\"520\" r=\"20\" fill=\"#ff4f8b\" opacity=\".6\"/>" },
+      { id: "house", name: "House", fill: "#ffe3a3",
+        dots: [[500,120],[860,430],[760,430],[760,880],[600,880],[600,680],[400,680],[400,880],[240,880],[240,430],[140,430]],
+        extras: "<path d=\"M140 430L500 120L860 430\" fill=\"#ff8a65\" stroke=\"#ff8a65\" stroke-width=\"30\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"400\" y=\"680\" width=\"200\" height=\"200\" fill=\"#b07cff\"/><circle cx=\"565\" cy=\"785\" r=\"12\" fill=\"#ffd84d\"/><rect x=\"285\" y=\"500\" width=\"110\" height=\"110\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><rect x=\"605\" y=\"500\" width=\"110\" height=\"110\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/>" },
+      { id: "fish", name: "Fish", fill: "#6fd3f5",
+        dots: [[130,500],[290,330],[520,270],[720,350],[880,220],[840,500],[880,780],[720,650],[520,730],[290,670]],
+        extras: "<circle cx=\"290\" cy=\"470\" r=\"26\" fill=\"#fff\"/><circle cx=\"284\" cy=\"470\" r=\"14\" fill=\"#3a2a5a\"/><path d=\"M250 545q40 30 80 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M470 330q60 170 0 340\" fill=\"none\" stroke=\"#3a8fd1\" stroke-width=\"10\" stroke-linecap=\"round\" opacity=\".7\"/><circle cx=\"560\" cy=\"480\" r=\"22\" fill=\"#bdeaff\" opacity=\".8\"/><circle cx=\"620\" cy=\"540\" r=\"16\" fill=\"#bdeaff\" opacity=\".8\"/>" },
+      { id: "boat", name: "Boat", fill: "#ff9f6b",
+        dots: [[170,600],[360,600],[500,140],[680,600],[850,600],[760,830],[500,830],[240,830]],
+        extras: "<path d=\"M360 600L500 140L680 600Z\" fill=\"#fff6c9\"/><path d=\"M500 140L500 600\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><path d=\"M170 600H850L760 830H240Z\" fill=\"#ff9f6b\"/><circle cx=\"420\" cy=\"715\" r=\"22\" fill=\"#fff\" stroke=\"#6a1fb5\" stroke-width=\"7\"/><path d=\"M60 880q60-30 120 0t120 0t120 0t120 0t120 0t120 0t120 0\" fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"14\" stroke-linecap=\"round\"/>" },
+      { id: "rocket", name: "Rocket", fill: "#f4f0ff",
+        dots: [[500,80],[640,260],[640,600],[760,760],[640,720],[560,860],[440,860],[360,720],[240,760],[360,600],[360,260]],
+        extras: "<path d=\"M500 80Q640 200 640 300H360Q360 200 500 80Z\" fill=\"#ff6b8b\"/><path d=\"M360 600L240 760L360 720Z M640 600L760 760L640 720Z\" fill=\"#ff6b8b\"/><circle cx=\"500\" cy=\"400\" r=\"80\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"10\"/><circle cx=\"475\" cy=\"375\" r=\"20\" fill=\"#fff\" opacity=\".8\"/><path d=\"M440 860q20 90 60 120q40-30 60-120Z\" fill=\"#ffb347\"/><path d=\"M470 860q10 50 30 70q20-20 30-70Z\" fill=\"#ffe066\"/>" },
+      { id: "unicorn", name: "Unicorn", fill: "#ffffff",
+        dots: [[120,470],[230,330],[250,120],[340,290],[420,170],[450,320],[560,300],[740,300],[850,375],[955,300],[970,535],[850,580],[900,890],[740,890],[725,650],[535,660],[545,890],[380,890],[370,610],[230,560]],
+        extras: "<path d=\"M230 330L250 120L340 290Z\" fill=\"#ffd84d\"/><path d=\"M340 290L420 170L450 320L560 300L520 380L440 360L380 400Z\" fill=\"#ff9ec7\"/><path d=\"M850 375L955 300L970 535L850 580Z\" fill=\"#b9a3ff\"/><circle cx=\"270\" cy=\"400\" r=\"16\" fill=\"#3a2a5a\"/><circle cx=\"190\" cy=\"490\" r=\"8\" fill=\"#3a2a5a\"/><path d=\"M215 520q25 18 50 4\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"250\" cy=\"455\" r=\"18\" fill=\"#ff9ec7\" opacity=\".7\"/><path d=\"M380 890V800M545 890V800M740 890V800M900 890V800\" stroke=\"#b9a3ff\" stroke-width=\"10\"/>" }
+    ],
+    // Level 2
+    [
+      { id: "star", name: "Star", fill: "#ffd84d",
+        dots: [[500,110],[588,298],[783,227],[712,422],[900,510],[712,598],[783,793],[588,722],[500,910],[412,722],[217,793],[288,598],[100,510],[288,422],[217,227],[412,298]],
+        extras: "<circle cx=\"446\" cy=\"492\" r=\"14.4\" fill=\"#3a2a5a\"/><circle cx=\"554\" cy=\"492\" r=\"14.4\" fill=\"#3a2a5a\"/><path d=\"M450.5 541.5q49.5 45 99 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"12\" stroke-linecap=\"round\"/><circle cx=\"414.5\" cy=\"532.5\" r=\"16.2\" fill=\"#ff9ec7\" opacity=\".8\"/><circle cx=\"585.5\" cy=\"532.5\" r=\"16.2\" fill=\"#ff9ec7\" opacity=\".8\"/>" },
+      { id: "heart", name: "Heart", fill: "#ff7bac",
+        dots: [[500,385],[581,250],[716,196],[851,250],[932,385],[905,520],[797,655],[689,736],[581,844],[500,979],[419,844],[311,736],[203,655],[95,520],[68,385],[149,250],[284,196],[419,250]],
+        extras: "<circle cx=\"420\" cy=\"470\" r=\"18\" fill=\"#3a2a5a\"/><circle cx=\"580\" cy=\"470\" r=\"18\" fill=\"#3a2a5a\"/><path d=\"M430 530q70 60 140 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"12\" stroke-linecap=\"round\"/><circle cx=\"370\" cy=\"520\" r=\"20\" fill=\"#ff4f8b\" opacity=\".6\"/><circle cx=\"630\" cy=\"520\" r=\"20\" fill=\"#ff4f8b\" opacity=\".6\"/>" },
+      { id: "house", name: "House", fill: "#ffe3a3",
+        dots: [[500,110],[870,430],[770,430],[770,880],[610,880],[610,680],[390,680],[390,880],[230,880],[230,430],[130,430],[280,300],[280,100],[410,100],[410,188]],
+        extras: "<path d=\"M130 430L500 110L870 430\" fill=\"#ff8a65\" stroke=\"#ff8a65\" stroke-width=\"30\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"390\" y=\"680\" width=\"220\" height=\"200\" fill=\"#b07cff\"/><circle cx=\"575\" cy=\"785\" r=\"12\" fill=\"#ffd84d\"/><rect x=\"315\" y=\"105\" width=\"60\" height=\"50\" fill=\"#d98c8c\" stroke=\"#6a1fb5\" stroke-width=\"6\"/><rect x=\"285\" y=\"500\" width=\"100\" height=\"100\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><rect x=\"615\" y=\"500\" width=\"100\" height=\"100\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/>" },
+      { id: "fish", name: "Fish", fill: "#6fd3f5",
+        dots: [[110,500],[230,360],[380,290],[470,190],[560,300],[700,350],[800,250],[890,170],[850,400],[850,600],[890,830],[800,750],[700,650],[560,710],[470,810],[400,710],[230,640]],
+        extras: "<circle cx=\"290\" cy=\"470\" r=\"26\" fill=\"#fff\"/><circle cx=\"284\" cy=\"470\" r=\"14\" fill=\"#3a2a5a\"/><path d=\"M250 545q40 30 80 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M470 330q60 170 0 340\" fill=\"none\" stroke=\"#3a8fd1\" stroke-width=\"10\" stroke-linecap=\"round\" opacity=\".7\"/><circle cx=\"560\" cy=\"480\" r=\"22\" fill=\"#bdeaff\" opacity=\".8\"/><circle cx=\"620\" cy=\"540\" r=\"16\" fill=\"#bdeaff\" opacity=\".8\"/>" },
+      { id: "boat", name: "Boat", fill: "#ff9f6b",
+        dots: [[140,600],[330,600],[400,400],[465,210],[465,70],[650,120],[555,165],[620,400],[690,600],[880,600],[820,720],[760,830],[500,830],[240,830],[180,720]],
+        extras: "<path d=\"M330 600L465 210L690 600Z\" fill=\"#fff6c9\"/><path d=\"M465 210L465 600\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><path d=\"M465 200L645 260L553 305Z\" fill=\"#ff6b8b\"/><circle cx=\"420\" cy=\"715\" r=\"22\" fill=\"#fff\" stroke=\"#6a1fb5\" stroke-width=\"7\"/><path d=\"M60 880q60-30 120 0t120 0t120 0t120 0t120 0t120 0t120 0\" fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"14\" stroke-linecap=\"round\"/>" },
+      { id: "rocket", name: "Rocket", fill: "#f4f0ff",
+        dots: [[500,70],[575,150],[640,270],[640,430],[640,600],[770,770],[640,720],[600,790],[560,870],[440,870],[400,790],[360,720],[230,770],[360,600],[360,430],[360,270],[425,150]],
+        extras: "<path d=\"M500 70Q640 200 640 300H360Q360 200 500 70Z\" fill=\"#ff6b8b\"/><path d=\"M360 600L240 760L360 720Z M640 600L760 760L640 720Z\" fill=\"#ff6b8b\"/><circle cx=\"500\" cy=\"400\" r=\"80\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"10\"/><circle cx=\"475\" cy=\"375\" r=\"20\" fill=\"#fff\" opacity=\".8\"/><path d=\"M440 870q20 90 60 120q40-30 60-120Z\" fill=\"#ffb347\"/><path d=\"M470 870q10 50 30 70q20-20 30-70Z\" fill=\"#ffe066\"/>" },
+      { id: "unicorn", name: "Unicorn", fill: "#ffffff",
+        dots: [[120,470],[230,330],[250,120],[340,290],[420,170],[450,320],[530,250],[600,320],[680,250],[750,320],[850,375],[955,300],[970,535],[850,580],[900,890],[740,890],[725,650],[535,660],[545,890],[380,890],[370,610],[230,560]],
+        extras: "<path d=\"M230 330L250 120L340 290Z\" fill=\"#ffd84d\"/><path d=\"M340 290L420 170L450 320L530 250L600 320L680 250L750 320L700 380L620 370L540 390L450 370L380 400Z\" fill=\"#ff9ec7\"/><path d=\"M850 375L955 300L970 535L850 580Z\" fill=\"#b9a3ff\"/><circle cx=\"270\" cy=\"400\" r=\"16\" fill=\"#3a2a5a\"/><circle cx=\"190\" cy=\"490\" r=\"8\" fill=\"#3a2a5a\"/><path d=\"M215 520q25 18 50 4\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"250\" cy=\"455\" r=\"18\" fill=\"#ff9ec7\" opacity=\".7\"/><path d=\"M380 890V800M545 890V800M740 890V800M900 890V800\" stroke=\"#b9a3ff\" stroke-width=\"10\"/>" },
+      { id: "cat", name: "Cat", fill: "#ffc98a",
+        dots: [[230,400],[170,110],[300,200],[400,270],[500,250],[600,270],[700,200],[830,110],[770,400],[850,520],[830,660],[730,770],[600,840],[400,840],[270,770],[170,660],[150,520]],
+        extras: "<path d=\"M205 170L200 300L290 240Z\" fill=\"#ffb6d5\"/><path d=\"M795 170L800 300L710 240Z\" fill=\"#ffb6d5\"/><circle cx=\"400\" cy=\"480\" r=\"24\" fill=\"#3a2a5a\"/><circle cx=\"600\" cy=\"480\" r=\"24\" fill=\"#3a2a5a\"/><circle cx=\"408\" cy=\"472\" r=\"8\" fill=\"#fff\"/><circle cx=\"608\" cy=\"472\" r=\"8\" fill=\"#fff\"/><path d=\"M475 560L525 560L500 590Z\" fill=\"#ff7bac\"/><path d=\"M500 590q-25 35 -50 10M500 590q25 35 50 10\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M300 560L140 530M300 600L140 630M700 560L860 530M700 600L860 630\" stroke=\"#8a7aa8\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"340\" cy=\"560\" r=\"22\" fill=\"#ffb6d5\" opacity=\".7\"/><circle cx=\"660\" cy=\"560\" r=\"22\" fill=\"#ffb6d5\" opacity=\".7\"/>" },
+      { id: "tree", name: "Tree", fill: "#7ed47e",
+        dots: [[500,50],[660,250],[555,250],[790,460],[650,460],[920,680],[770,680],[970,880],[590,880],[590,975],[410,975],[410,880],[30,880],[230,680],[80,680],[350,460],[210,460],[445,250],[340,250]],
+        extras: "<polygon points=\"500,90 522,140 576,146 536,182 547,236 500,208 453,236 464,182 424,146 478,140\" fill=\"#ffd84d\" stroke=\"#f0a500\" stroke-width=\"6\" stroke-linejoin=\"round\"/><circle cx=\"520\" cy=\"370\" r=\"26\" fill=\"#ff5c7a\"/><circle cx=\"400\" cy=\"520\" r=\"26\" fill=\"#5aa9ff\"/><circle cx=\"600\" cy=\"560\" r=\"26\" fill=\"#ffd84d\" stroke=\"#f0a500\" stroke-width=\"5\"/><circle cx=\"470\" cy=\"680\" r=\"26\" fill=\"#b07cff\"/><circle cx=\"640\" cy=\"760\" r=\"26\" fill=\"#ff5c7a\"/><circle cx=\"330\" cy=\"780\" r=\"26\" fill=\"#5aa9ff\"/><rect x=\"415\" y=\"885\" width=\"170\" height=\"85\" fill=\"#a0673b\"/>" }
+    ],
+    // Level 3
+    [
+      { id: "star", name: "Star", fill: "#ffd84d",
+        dots: [[500,90],[562,278],[710,146],[670,340],[864,300],[732,448],[920,510],[732,572],[864,720],[670,680],[710,874],[562,742],[500,930],[438,742],[290,874],[330,680],[136,720],[268,572],[80,510],[268,448],[136,300],[330,340],[290,146],[438,278]],
+        extras: "<circle cx=\"449\" cy=\"493\" r=\"13.6\" fill=\"#3a2a5a\"/><circle cx=\"551\" cy=\"493\" r=\"13.6\" fill=\"#3a2a5a\"/><path d=\"M453.25 539.75q46.75 42.5 93.5 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"12\" stroke-linecap=\"round\"/><circle cx=\"419.25\" cy=\"531.25\" r=\"15.299999999999999\" fill=\"#ff9ec7\" opacity=\".8\"/><circle cx=\"580.75\" cy=\"531.25\" r=\"15.299999999999999\" fill=\"#ff9ec7\" opacity=\".8\"/>" },
+      { id: "heart", name: "Heart", fill: "#ff7bac",
+        dots: [[500,385],[554,277],[635,223],[743,196],[851,250],[932,331],[932,466],[878,547],[797,655],[716,709],[635,790],[554,871],[500,979],[446,871],[365,790],[284,709],[203,655],[122,547],[68,466],[68,331],[149,250],[257,196],[365,223],[446,277]],
+        extras: "<circle cx=\"420\" cy=\"470\" r=\"18\" fill=\"#3a2a5a\"/><circle cx=\"580\" cy=\"470\" r=\"18\" fill=\"#3a2a5a\"/><path d=\"M430 530q70 60 140 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"12\" stroke-linecap=\"round\"/><circle cx=\"370\" cy=\"520\" r=\"20\" fill=\"#ff4f8b\" opacity=\".6\"/><circle cx=\"630\" cy=\"520\" r=\"20\" fill=\"#ff4f8b\" opacity=\".6\"/>" },
+      { id: "house", name: "House", fill: "#ffe3a3",
+        dots: [[500,110],[623,217],[747,323],[870,430],[770,430],[770,655],[770,880],[610,880],[610,680],[390,680],[390,880],[230,880],[230,655],[230,430],[130,430],[280,300],[280,100],[410,100],[410,188]],
+        extras: "<path d=\"M130 430L500 110L870 430\" fill=\"#ff8a65\" stroke=\"#ff8a65\" stroke-width=\"30\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"390\" y=\"680\" width=\"220\" height=\"200\" fill=\"#b07cff\"/><circle cx=\"575\" cy=\"785\" r=\"12\" fill=\"#ffd84d\"/><rect x=\"315\" y=\"105\" width=\"60\" height=\"50\" fill=\"#d98c8c\" stroke=\"#6a1fb5\" stroke-width=\"6\"/><rect x=\"285\" y=\"500\" width=\"100\" height=\"100\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><rect x=\"615\" y=\"500\" width=\"100\" height=\"100\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/>" },
+      { id: "fish", name: "Fish", fill: "#6fd3f5",
+        dots: [[110,500],[170,430],[230,360],[380,290],[470,190],[560,300],[700,350],[800,250],[890,170],[870,285],[850,400],[850,500],[850,600],[870,715],[890,830],[800,750],[700,650],[560,710],[470,810],[400,710],[315,675],[230,640],[170,570]],
+        extras: "<circle cx=\"290\" cy=\"470\" r=\"26\" fill=\"#fff\"/><circle cx=\"284\" cy=\"470\" r=\"14\" fill=\"#3a2a5a\"/><path d=\"M250 545q40 30 80 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M470 330q60 170 0 340\" fill=\"none\" stroke=\"#3a8fd1\" stroke-width=\"10\" stroke-linecap=\"round\" opacity=\".7\"/><circle cx=\"560\" cy=\"480\" r=\"22\" fill=\"#bdeaff\" opacity=\".8\"/><circle cx=\"620\" cy=\"540\" r=\"16\" fill=\"#bdeaff\" opacity=\".8\"/>" },
+      { id: "boat", name: "Boat", fill: "#ff9f6b",
+        dots: [[140,600],[235,600],[330,600],[365,500],[400,400],[433,305],[465,210],[465,70],[650,120],[555,165],[588,283],[620,400],[655,500],[690,600],[785,600],[880,600],[820,720],[760,830],[630,830],[500,830],[370,830],[240,830],[180,720]],
+        extras: "<path d=\"M330 600L465 210L690 600Z\" fill=\"#fff6c9\"/><path d=\"M465 210L465 600\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><path d=\"M465 200L645 260L553 305Z\" fill=\"#ff6b8b\"/><circle cx=\"420\" cy=\"715\" r=\"22\" fill=\"#fff\" stroke=\"#6a1fb5\" stroke-width=\"7\"/><path d=\"M60 880q60-30 120 0t120 0t120 0t120 0t120 0t120 0t120 0\" fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"14\" stroke-linecap=\"round\"/>" },
+      { id: "rocket", name: "Rocket", fill: "#f4f0ff",
+        dots: [[500,70],[575,150],[640,270],[640,430],[640,515],[640,600],[705,685],[770,770],[640,720],[600,790],[560,870],[440,870],[400,790],[360,720],[230,770],[360,600],[360,515],[360,430],[360,350],[360,270],[425,150]],
+        extras: "<path d=\"M500 70Q640 200 640 300H360Q360 200 500 70Z\" fill=\"#ff6b8b\"/><path d=\"M360 600L240 760L360 720Z M640 600L760 760L640 720Z\" fill=\"#ff6b8b\"/><circle cx=\"500\" cy=\"400\" r=\"80\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"10\"/><circle cx=\"475\" cy=\"375\" r=\"20\" fill=\"#fff\" opacity=\".8\"/><path d=\"M440 870q20 90 60 120q40-30 60-120Z\" fill=\"#ffb347\"/><path d=\"M470 870q10 50 30 70q20-20 30-70Z\" fill=\"#ffe066\"/>" },
+      { id: "unicorn", name: "Unicorn", fill: "#ffffff",
+        dots: [[120,470],[230,330],[250,120],[340,290],[420,170],[450,320],[530,250],[600,320],[680,250],[750,320],[850,375],[955,300],[963,418],[970,535],[850,580],[875,735],[900,890],[740,890],[733,770],[725,650],[535,660],[540,775],[545,890],[380,890],[375,750],[370,610],[230,560]],
+        extras: "<path d=\"M230 330L250 120L340 290Z\" fill=\"#ffd84d\"/><path d=\"M340 290L420 170L450 320L530 250L600 320L680 250L750 320L700 380L620 370L540 390L450 370L380 400Z\" fill=\"#ff9ec7\"/><path d=\"M850 375L955 300L970 535L850 580Z\" fill=\"#b9a3ff\"/><circle cx=\"270\" cy=\"400\" r=\"16\" fill=\"#3a2a5a\"/><circle cx=\"190\" cy=\"490\" r=\"8\" fill=\"#3a2a5a\"/><path d=\"M215 520q25 18 50 4\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"250\" cy=\"455\" r=\"18\" fill=\"#ff9ec7\" opacity=\".7\"/><path d=\"M380 890V800M545 890V800M740 890V800M900 890V800\" stroke=\"#b9a3ff\" stroke-width=\"10\"/>" },
+      { id: "cat", name: "Cat", fill: "#ffc98a",
+        dots: [[230,400],[200,255],[170,110],[300,200],[400,270],[500,250],[600,270],[700,200],[830,110],[800,255],[770,400],[850,520],[830,660],[730,770],[600,840],[500,840],[400,840],[270,770],[170,660],[150,520]],
+        extras: "<path d=\"M205 170L200 300L290 240Z\" fill=\"#ffb6d5\"/><path d=\"M795 170L800 300L710 240Z\" fill=\"#ffb6d5\"/><circle cx=\"400\" cy=\"480\" r=\"24\" fill=\"#3a2a5a\"/><circle cx=\"600\" cy=\"480\" r=\"24\" fill=\"#3a2a5a\"/><circle cx=\"408\" cy=\"472\" r=\"8\" fill=\"#fff\"/><circle cx=\"608\" cy=\"472\" r=\"8\" fill=\"#fff\"/><path d=\"M475 560L525 560L500 590Z\" fill=\"#ff7bac\"/><path d=\"M500 590q-25 35 -50 10M500 590q25 35 50 10\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M300 560L140 530M300 600L140 630M700 560L860 530M700 600L860 630\" stroke=\"#8a7aa8\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"340\" cy=\"560\" r=\"22\" fill=\"#ffb6d5\" opacity=\".7\"/><circle cx=\"660\" cy=\"560\" r=\"22\" fill=\"#ffb6d5\" opacity=\".7\"/>" },
+      { id: "tree", name: "Tree", fill: "#7ed47e",
+        dots: [[500,50],[580,150],[660,250],[555,250],[673,355],[790,460],[650,460],[785,570],[920,680],[770,680],[870,780],[970,880],[843,880],[717,880],[590,880],[590,975],[500,975],[410,975],[410,880],[283,880],[157,880],[30,880],[130,780],[230,680],[80,680],[215,570],[350,460],[210,460],[328,355],[445,250],[340,250],[420,150]],
+        extras: "<polygon points=\"500,90 522,140 576,146 536,182 547,236 500,208 453,236 464,182 424,146 478,140\" fill=\"#ffd84d\" stroke=\"#f0a500\" stroke-width=\"6\" stroke-linejoin=\"round\"/><circle cx=\"520\" cy=\"370\" r=\"26\" fill=\"#ff5c7a\"/><circle cx=\"400\" cy=\"520\" r=\"26\" fill=\"#5aa9ff\"/><circle cx=\"600\" cy=\"560\" r=\"26\" fill=\"#ffd84d\" stroke=\"#f0a500\" stroke-width=\"5\"/><circle cx=\"470\" cy=\"680\" r=\"26\" fill=\"#b07cff\"/><circle cx=\"640\" cy=\"760\" r=\"26\" fill=\"#ff5c7a\"/><circle cx=\"330\" cy=\"780\" r=\"26\" fill=\"#5aa9ff\"/><rect x=\"415\" y=\"885\" width=\"170\" height=\"85\" fill=\"#a0673b\"/>" },
+      { id: "butterfly", name: "Butterfly", fill: "#c9a3f5",
+        dots: [[500,200],[426,124],[324,90],[219,113],[143,188],[107,291],[113,399],[188,472],[165,552],[105,640],[102,748],[158,841],[251,896],[358,892],[448,832],[500,740],[552,832],[642,892],[750,896],[842,841],[898,748],[895,640],[835,552],[812,472],[887,399],[893,291],[857,188],[781,113],[676,90],[574,124]],
+        extras: "<ellipse cx=\"340\" cy=\"330\" rx=\"80\" ry=\"100\" fill=\"#fff6c9\" opacity=\".85\"/><ellipse cx=\"660\" cy=\"330\" rx=\"80\" ry=\"100\" fill=\"#fff6c9\" opacity=\".85\"/><ellipse cx=\"330\" cy=\"700\" rx=\"70\" ry=\"80\" fill=\"#ffd6f0\" opacity=\".9\"/><ellipse cx=\"670\" cy=\"700\" rx=\"70\" ry=\"80\" fill=\"#ffd6f0\" opacity=\".9\"/><ellipse cx=\"500\" cy=\"520\" rx=\"34\" ry=\"250\" fill=\"#6a4a8a\"/><circle cx=\"500\" cy=\"250\" r=\"40\" fill=\"#6a4a8a\"/><path d=\"M480 220Q440 120 380 110M520 220Q560 120 620 110\" fill=\"none\" stroke=\"#6a4a8a\" stroke-width=\"10\" stroke-linecap=\"round\"/>" },
+      { id: "castle", name: "Castle", fill: "#d9d2e9",
+        dots: [[50,920],[50,420],[50,290],[160,290],[160,420],[270,420],[270,290],[380,290],[380,520],[490,520],[490,400],[600,400],[600,520],[710,520],[710,290],[820,290],[820,420],[900,420],[900,300],[970,300],[970,920],[620,920],[620,720],[380,720],[380,920]],
+        extras: "<rect x=\"110\" y=\"520\" width=\"70\" height=\"110\" rx=\"35\" fill=\"#6a5a8a\"/><rect x=\"800\" y=\"520\" width=\"70\" height=\"110\" rx=\"35\" fill=\"#6a5a8a\"/><path d=\"M380 920V800Q380 720 500 720Q620 720 620 800V920Z\" fill=\"#8b5a2b\"/><path d=\"M105 290V200M105 200L175 222L105 244Z\" fill=\"#ff5c7a\" stroke=\"#6a1fb5\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M925 290V200M925 200L985 222L925 244Z\" fill=\"#ff5c7a\" stroke=\"#6a1fb5\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M50 470H950\" stroke=\"#cdb8ee\" stroke-width=\"6\" opacity=\".0\"/>" },
+      { id: "flower", name: "Flower", fill: "#ff9ec7",
+        dots: [[500,80],[555,169],[625,283],[759,286],[864,290],[815,382],[750,500],[815,618],[864,710],[759,714],[625,717],[555,831],[500,920],[445,831],[375,717],[241,714],[136,710],[185,618],[250,500],[185,382],[136,290],[241,286],[375,283],[445,169]],
+        extras: "<circle cx=\"500\" cy=\"500\" r=\"120\" fill=\"#ffb347\" stroke=\"#e08a1e\" stroke-width=\"8\"/><circle cx=\"460\" cy=\"470\" r=\"14\" fill=\"#c9741a\" opacity=\".6\"/><circle cx=\"535\" cy=\"520\" r=\"14\" fill=\"#c9741a\" opacity=\".6\"/><circle cx=\"520\" cy=\"455\" r=\"12\" fill=\"#c9741a\" opacity=\".6\"/>" }
+    ],
+    // Level 4
+    [
+      { id: "star", name: "Star", fill: "#ffd84d",
+        dots: [[500,70],[550,224],[650,97],[645,259],[783,173],[722,324],[881,290],[773,411],[933,434],[790,510],[933,586],[773,609],[881,730],[722,696],[783,847],[645,761],[650,923],[550,796],[500,950],[450,796],[350,923],[355,761],[217,847],[278,696],[119,730],[227,609],[67,586],[210,510],[67,434],[227,411],[119,290],[278,324],[217,173],[355,259],[350,97],[450,224]],
+        extras: "<circle cx=\"452\" cy=\"494\" r=\"12.8\" fill=\"#3a2a5a\"/><circle cx=\"548\" cy=\"494\" r=\"12.8\" fill=\"#3a2a5a\"/><path d=\"M456 538q44 40 88 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"12\" stroke-linecap=\"round\"/><circle cx=\"424\" cy=\"530\" r=\"14.4\" fill=\"#ff9ec7\" opacity=\".8\"/><circle cx=\"576\" cy=\"530\" r=\"14.4\" fill=\"#ff9ec7\" opacity=\".8\"/>" },
+      { id: "house", name: "House", fill: "#ffe3a3",
+        dots: [[500,110],[623,217],[747,323],[870,430],[770,430],[770,580],[770,730],[770,880],[610,880],[610,680],[500,680],[390,680],[390,780],[390,880],[230,880],[230,730],[230,580],[230,430],[130,430],[280,300],[280,100],[410,100],[410,188]],
+        extras: "<path d=\"M130 430L500 110L870 430\" fill=\"#ff8a65\" stroke=\"#ff8a65\" stroke-width=\"30\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><rect x=\"390\" y=\"680\" width=\"220\" height=\"200\" fill=\"#b07cff\"/><circle cx=\"575\" cy=\"785\" r=\"12\" fill=\"#ffd84d\"/><rect x=\"315\" y=\"105\" width=\"60\" height=\"50\" fill=\"#d98c8c\" stroke=\"#6a1fb5\" stroke-width=\"6\"/><rect x=\"285\" y=\"500\" width=\"100\" height=\"100\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><rect x=\"615\" y=\"500\" width=\"100\" height=\"100\" rx=\"12\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"8\"/>" },
+      { id: "fish", name: "Fish", fill: "#6fd3f5",
+        dots: [[90,520],[170,410],[270,330],[350,290],[400,170],[470,270],[540,170],[610,280],[700,330],[760,250],[830,140],[880,260],[830,400],[840,520],[830,640],[880,780],[830,900],[760,790],[700,710],[610,760],[540,870],[470,770],[400,870],[350,750],[270,710],[170,630]],
+        extras: "<circle cx=\"290\" cy=\"470\" r=\"26\" fill=\"#fff\"/><circle cx=\"284\" cy=\"470\" r=\"14\" fill=\"#3a2a5a\"/><path d=\"M250 545q40 30 80 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M470 330q60 170 0 340\" fill=\"none\" stroke=\"#3a8fd1\" stroke-width=\"10\" stroke-linecap=\"round\" opacity=\".7\"/><circle cx=\"560\" cy=\"480\" r=\"22\" fill=\"#bdeaff\" opacity=\".8\"/><circle cx=\"620\" cy=\"540\" r=\"16\" fill=\"#bdeaff\" opacity=\".8\"/>" },
+      { id: "boat", name: "Boat", fill: "#ff9f6b",
+        dots: [[140,600],[235,600],[330,600],[365,500],[400,400],[433,305],[465,210],[465,70],[650,120],[555,165],[588,283],[620,400],[655,500],[690,600],[785,600],[880,600],[820,720],[760,830],[630,830],[500,830],[370,830],[240,830],[180,720]],
+        extras: "<path d=\"M330 600L465 210L690 600Z\" fill=\"#fff6c9\"/><path d=\"M465 210L465 600\" stroke=\"#6a1fb5\" stroke-width=\"8\"/><path d=\"M465 200L645 260L553 305Z\" fill=\"#ff6b8b\"/><circle cx=\"420\" cy=\"715\" r=\"22\" fill=\"#fff\" stroke=\"#6a1fb5\" stroke-width=\"7\"/><path d=\"M60 880q60-30 120 0t120 0t120 0t120 0t120 0t120 0t120 0\" fill=\"none\" stroke=\"#5aa9ff\" stroke-width=\"14\" stroke-linecap=\"round\"/>" },
+      { id: "rocket", name: "Rocket", fill: "#f4f0ff",
+        dots: [[500,70],[575,150],[640,270],[640,430],[640,515],[640,600],[705,685],[770,770],[640,720],[600,790],[560,870],[440,870],[400,790],[360,720],[230,770],[360,600],[360,515],[360,430],[360,350],[360,270],[425,150]],
+        extras: "<path d=\"M500 70Q640 200 640 300H360Q360 200 500 70Z\" fill=\"#ff6b8b\"/><path d=\"M360 600L240 760L360 720Z M640 600L760 760L640 720Z\" fill=\"#ff6b8b\"/><circle cx=\"500\" cy=\"400\" r=\"80\" fill=\"#9ad8ff\" stroke=\"#6a1fb5\" stroke-width=\"10\"/><circle cx=\"475\" cy=\"375\" r=\"20\" fill=\"#fff\" opacity=\".8\"/><path d=\"M440 870q20 90 60 120q40-30 60-120Z\" fill=\"#ffb347\"/><path d=\"M470 870q10 50 30 70q20-20 30-70Z\" fill=\"#ffe066\"/>" },
+      { id: "unicorn", name: "Unicorn", fill: "#ffffff",
+        dots: [[120,470],[230,330],[240,225],[250,120],[340,290],[420,170],[450,320],[530,250],[600,320],[680,250],[750,320],[850,375],[955,300],[963,418],[970,535],[850,580],[875,735],[900,890],[740,890],[733,770],[725,650],[535,660],[540,775],[545,890],[380,890],[375,750],[370,610],[230,560]],
+        extras: "<path d=\"M230 330L250 120L340 290Z\" fill=\"#ffd84d\"/><path d=\"M340 290L420 170L450 320L530 250L600 320L680 250L750 320L700 380L620 370L540 390L450 370L380 400Z\" fill=\"#ff9ec7\"/><path d=\"M850 375L955 300L970 535L850 580Z\" fill=\"#b9a3ff\"/><circle cx=\"270\" cy=\"400\" r=\"16\" fill=\"#3a2a5a\"/><circle cx=\"190\" cy=\"490\" r=\"8\" fill=\"#3a2a5a\"/><path d=\"M215 520q25 18 50 4\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><circle cx=\"250\" cy=\"455\" r=\"18\" fill=\"#ff9ec7\" opacity=\".7\"/><path d=\"M380 890V800M545 890V800M740 890V800M900 890V800\" stroke=\"#b9a3ff\" stroke-width=\"10\"/>" },
+      { id: "cat", name: "Cat", fill: "#ffc98a",
+        dots: [[230,400],[200,255],[170,110],[235,155],[300,200],[400,270],[500,250],[600,270],[700,200],[765,155],[830,110],[800,255],[770,400],[850,520],[830,660],[730,770],[600,840],[500,840],[400,840],[270,770],[170,660],[150,520]],
+        extras: "<path d=\"M205 170L200 300L290 240Z\" fill=\"#ffb6d5\"/><path d=\"M795 170L800 300L710 240Z\" fill=\"#ffb6d5\"/><circle cx=\"400\" cy=\"480\" r=\"24\" fill=\"#3a2a5a\"/><circle cx=\"600\" cy=\"480\" r=\"24\" fill=\"#3a2a5a\"/><circle cx=\"408\" cy=\"472\" r=\"8\" fill=\"#fff\"/><circle cx=\"608\" cy=\"472\" r=\"8\" fill=\"#fff\"/><path d=\"M475 560L525 560L500 590Z\" fill=\"#ff7bac\"/><path d=\"M500 590q-25 35 -50 10M500 590q25 35 50 10\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M300 560L140 530M300 600L140 630M700 560L860 530M700 600L860 630\" stroke=\"#8a7aa8\" stroke-width=\"7\" stroke-linecap=\"round\"/><circle cx=\"340\" cy=\"560\" r=\"22\" fill=\"#ffb6d5\" opacity=\".7\"/><circle cx=\"660\" cy=\"560\" r=\"22\" fill=\"#ffb6d5\" opacity=\".7\"/>" },
+      { id: "tree", name: "Tree", fill: "#7ed47e",
+        dots: [[500,50],[553,117],[607,183],[660,250],[555,250],[633,320],[712,390],[790,460],[650,460],[740,533],[830,607],[920,680],[770,680],[870,780],[970,880],[843,880],[717,880],[590,880],[590,975],[500,975],[410,975],[410,880],[283,880],[157,880],[30,880],[130,780],[230,680],[80,680],[170,607],[260,533],[350,460],[210,460],[288,390],[367,320],[445,250],[340,250],[393,183],[447,117]],
+        extras: "<polygon points=\"500,90 522,140 576,146 536,182 547,236 500,208 453,236 464,182 424,146 478,140\" fill=\"#ffd84d\" stroke=\"#f0a500\" stroke-width=\"6\" stroke-linejoin=\"round\"/><circle cx=\"520\" cy=\"370\" r=\"26\" fill=\"#ff5c7a\"/><circle cx=\"400\" cy=\"520\" r=\"26\" fill=\"#5aa9ff\"/><circle cx=\"600\" cy=\"560\" r=\"26\" fill=\"#ffd84d\" stroke=\"#f0a500\" stroke-width=\"5\"/><circle cx=\"470\" cy=\"680\" r=\"26\" fill=\"#b07cff\"/><circle cx=\"640\" cy=\"760\" r=\"26\" fill=\"#ff5c7a\"/><circle cx=\"330\" cy=\"780\" r=\"26\" fill=\"#5aa9ff\"/><rect x=\"415\" y=\"885\" width=\"170\" height=\"85\" fill=\"#a0673b\"/>" },
+      { id: "butterfly", name: "Butterfly", fill: "#c9a3f5",
+        dots: [[500,200],[440,136],[360,96],[270,95],[188,133],[134,204],[107,291],[109,382],[156,454],[205,516],[137,576],[101,658],[102,748],[146,827],[216,884],[305,902],[390,875],[460,818],[500,740],[540,818],[610,875],[695,902],[784,884],[854,827],[898,748],[899,658],[863,576],[795,516],[844,454],[891,382],[893,291],[866,204],[812,133],[730,95],[640,96],[560,136]],
+        extras: "<ellipse cx=\"340\" cy=\"330\" rx=\"80\" ry=\"100\" fill=\"#fff6c9\" opacity=\".85\"/><ellipse cx=\"660\" cy=\"330\" rx=\"80\" ry=\"100\" fill=\"#fff6c9\" opacity=\".85\"/><ellipse cx=\"330\" cy=\"700\" rx=\"70\" ry=\"80\" fill=\"#ffd6f0\" opacity=\".9\"/><ellipse cx=\"670\" cy=\"700\" rx=\"70\" ry=\"80\" fill=\"#ffd6f0\" opacity=\".9\"/><ellipse cx=\"500\" cy=\"520\" rx=\"34\" ry=\"250\" fill=\"#6a4a8a\"/><circle cx=\"500\" cy=\"250\" r=\"40\" fill=\"#6a4a8a\"/><path d=\"M480 220Q440 120 380 110M520 220Q560 120 620 110\" fill=\"none\" stroke=\"#6a4a8a\" stroke-width=\"10\" stroke-linecap=\"round\"/>" },
+      { id: "castle", name: "Castle", fill: "#d9d2e9",
+        dots: [[40,930],[40,675],[40,420],[40,300],[150,300],[150,420],[260,420],[260,300],[360,300],[360,410],[360,520],[450,520],[425,360],[400,200],[500,70],[600,200],[575,360],[550,520],[640,520],[640,410],[640,300],[740,300],[740,420],[850,420],[850,300],[960,300],[960,420],[960,675],[960,930],[770,930],[770,810],[770,690],[635,690],[500,690],[365,690],[230,690],[230,810],[230,930]],
+        extras: "<rect x=\"110\" y=\"520\" width=\"70\" height=\"110\" rx=\"35\" fill=\"#6a5a8a\"/><rect x=\"800\" y=\"520\" width=\"70\" height=\"110\" rx=\"35\" fill=\"#6a5a8a\"/><path d=\"M230 930V810Q230 690 500 690Q770 690 770 810V930Z\" fill=\"#8b5a2b\"/><path d=\"M500 690V930\" stroke=\"#5e3b1a\" stroke-width=\"8\"/><path d=\"M105 290V200M105 200L175 222L105 244Z\" fill=\"#ff5c7a\" stroke=\"#6a1fb5\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M925 290V200M925 200L985 222L925 244Z\" fill=\"#ff5c7a\" stroke=\"#6a1fb5\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M50 470H950\" stroke=\"#cdb8ee\" stroke-width=\"6\" opacity=\".0\"/><path d=\"M500 70V0\" stroke=\"none\"/>" },
+      { id: "flower", name: "Flower", fill: "#ff9ec7",
+        dots: [[500,70],[550,143],[611,232],[717,212],[804,196],[788,283],[768,389],[857,450],[930,500],[857,550],[768,611],[788,717],[804,804],[717,788],[611,768],[550,857],[500,930],[450,857],[389,768],[283,788],[196,804],[212,717],[232,611],[143,550],[70,500],[143,450],[232,389],[212,283],[196,196],[283,212],[389,232],[450,143]],
+        extras: "<circle cx=\"500\" cy=\"500\" r=\"120\" fill=\"#ffb347\" stroke=\"#e08a1e\" stroke-width=\"8\"/><circle cx=\"460\" cy=\"470\" r=\"14\" fill=\"#c9741a\" opacity=\".6\"/><circle cx=\"535\" cy=\"520\" r=\"14\" fill=\"#c9741a\" opacity=\".6\"/><circle cx=\"520\" cy=\"455\" r=\"12\" fill=\"#c9741a\" opacity=\".6\"/>" },
+      { id: "stego", name: "Dinosaur", fill: "#9ad88a",
+        dots: [[30,720],[110,675],[190,625],[240,520],[300,590],[340,480],[400,560],[450,440],[510,530],[560,420],[620,520],[670,430],[720,530],[780,480],[830,560],[860,650],[930,690],[970,770],[880,820],[890,940],[770,940],[760,830],[730,760],[560,780],[440,770],[420,940],[300,940],[290,810],[230,750],[130,760]],
+        extras: "<circle cx=\"880\" cy=\"720\" r=\"14\" fill=\"#3a2a5a\"/><path d=\"M905 775q25 12 45 0\" fill=\"none\" stroke=\"#3a2a5a\" stroke-width=\"8\" stroke-linecap=\"round\"/><path d=\"M120 700Q300 720 440 720\" fill=\"none\" stroke=\"#4f9a52\" stroke-width=\"8\" opacity=\".0\"/>" }
+    ]
+  ];
+  // Dot look per level: harder levels have more dots, so dots get a little smaller (still easy to tap).
+  var DOT_STYLE = [
+    { r: 36, ring: 52, ringW: 10, stroke: 7, f1: 44, f2: 38, line: 12 },
+    { r: 33, ring: 48, ringW: 9, stroke: 6, f1: 40, f2: 34, line: 11 },
+    { r: 29, ring: 43, ringW: 8, stroke: 6, f1: 35, f2: 30, line: 10 },
+    { r: 26, ring: 38, ringW: 7, stroke: 5, f1: 32, f2: 27, line: 9 }
   ];
 
   // ---------- State ----------
+  var level = 0;          // difficulty level index 0..3
+  try { var savedLevel = parseInt(localStorage.getItem("ctd-level"), 10); if (savedLevel >= 0 && savedLevel < LEVELS.length) level = savedLevel; } catch (e) {}
+  var PICTURES = LEVELS[level];
   var HIT = 70;           // forgiving hit radius in board units
   var current = -1;       // picture index
   var progress = 0;       // number of dots connected so far
@@ -250,7 +392,43 @@
   // ---------- Helpers ----------
   function el(name, attrs) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   function pointsAttr(d) { return d.map(function (p) { return p[0] + "," + p[1]; }).join(" "); }
+  function star(cx, cy, R, r, n) {
+    var p = [];
+    for (var i = 0; i < n * 2; i++) {
+      var a = -Math.PI / 2 + i * Math.PI / n;
+      var rr = i % 2 ? r : R;
+      p.push([Math.round(cx + rr * Math.cos(a)), Math.round(cy + rr * Math.sin(a))]);
+    }
+    return p;
+  }
   function starPath(cx, cy, R, r) { return pointsAttr(star(cx, cy, R, r, 5)); }
+  // Level 1 keeps the original saved-progress keys; higher levels use "L<n>:<id>".
+  function doneKey(id) { return level === 0 ? id : "L" + (level + 1) + ":" + id; }
+  function starsRow(n, size) {
+    var out = "";
+    for (var i = 0; i < n; i++) out += '<polygon points="' + starPath(size / 2 + i * size * 1.08, size / 2, size / 2, size / 4.4) + '" fill="#ffd84d" stroke="#f0a500" stroke-width="' + (size / 12) + '" stroke-linejoin="round"/>';
+    return '<svg class="stars" viewBox="0 0 ' + (n * size * 1.08) + ' ' + size + '" style="width:' + (n * 1.08 * 1.9) + 'rem" aria-hidden="true">' + out + '</svg>';
+  }
+
+  // ---------- Level buttons ----------
+  function renderLevels() {
+    var box = $("levels"); box.innerHTML = "";
+    LEVELS.forEach(function (lv, i) {
+      var b = document.createElement("button");
+      b.className = "lvl"; b.setAttribute("data-level", i + 1);
+      b.setAttribute("aria-label", "Level " + (i + 1) + " of " + LEVELS.length);
+      b.setAttribute("aria-pressed", String(i === level));
+      b.innerHTML = '<span class="num">' + (i + 1) + '</span>' + starsRow(i + 1, 40);
+      b.addEventListener("click", function () {
+        audio(); sndTap();
+        level = i; PICTURES = LEVELS[level];
+        try { localStorage.setItem("ctd-level", String(level)); } catch (e) {}
+        renderLevels(); renderPicker();
+        picker.scrollTop = 0;
+      });
+      box.appendChild(b);
+    });
+  }
 
   // ---------- Picker ----------
   function renderPicker() {
@@ -258,9 +436,10 @@
     PICTURES.forEach(function (pic, i) {
       var b = document.createElement("button");
       b.className = "card"; b.setAttribute("data-pic", pic.id); b.setAttribute("aria-label", pic.name);
-      var dotsSvg = pic.dots.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="26" fill="#8a2be2"/>'; }).join("");
-      var badge = completed[pic.id] ? '<polygon points="' + starPath(880, 120, 90, 40) + '" fill="#ffd84d" stroke="#f0a500" stroke-width="8" stroke-linejoin="round"/>' : "";
-      b.innerHTML = '<svg viewBox="-20 -20 1040 1040" aria-hidden="true"><polygon points="' + pointsAttr(pic.dots) + '" fill="' + pic.fill + '" stroke="#6a1fb5" stroke-width="14" stroke-linejoin="round" opacity=".55"/>' + dotsSvg + badge + '</svg><span>' + pic.name + '</span>';
+      var cr = [26, 24, 21, 19][level];
+      var dotsSvg = pic.dots.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + cr + '" fill="#8a2be2"/>'; }).join("");
+      var badge = completed[doneKey(pic.id)] ? '<polygon points="' + starPath(880, 120, 90, 40) + '" fill="#ffd84d" stroke="#f0a500" stroke-width="8" stroke-linejoin="round"/>' : "";
+      b.innerHTML = '<svg viewBox="-50 -50 1100 1100" aria-hidden="true"><polygon points="' + pointsAttr(pic.dots) + '" fill="' + pic.fill + '" stroke="#6a1fb5" stroke-width="14" stroke-linejoin="round" opacity=".55"/>' + dotsSvg + badge + '</svg><span>' + pic.name + '</span>';
       b.addEventListener("click", function () { audio(); sndTap(); startPicture(i); });
       cards.appendChild(b);
     });
@@ -268,6 +447,7 @@
   function showPicker() {
     current = -1; finished = false;
     renderPicker();
+    renderLevels();
     picker.style.display = "block"; play.style.display = "none";
     done.classList.remove("show");
     $("homeBtn").hidden = true; $("homeSpacer").hidden = false;
@@ -280,26 +460,28 @@
   function startPicture(i) {
     current = i; progress = 0; finished = false; activePointer = null;
     var pic = PICTURES[i];
+    var ds = DOT_STYLE[level];
     picker.style.display = "none"; play.style.display = "flex";
     done.classList.remove("show");
     $("homeBtn").hidden = false; $("homeSpacer").hidden = true;
-    $("title").textContent = pic.name;
+    $("title").innerHTML = ""; $("title").appendChild(document.createTextNode(pic.name));
+    var lb = document.createElement("span"); lb.className = "lvl-badge"; lb.setAttribute("aria-label", "Level " + (level + 1)); lb.innerHTML = starsRow(level + 1, 40); $("title").appendChild(lb);
     $("banner").classList.remove("show");
     clearConfetti();
     board.innerHTML = "";
     layers.fill = el("polygon", { points: pointsAttr(pic.dots), fill: pic.fill, "class": "fillshape" });
     layers.extras = el("g", { "class": "extras" }); layers.extras.innerHTML = pic.extras || "";
-    layers.outline = el("polygon", { points: pointsAttr(pic.dots), "class": "outline" });
+    layers.outline = el("polygon", { points: pointsAttr(pic.dots), "class": "outline", "stroke-width": ds.line });
     layers.guide = el("line", { "class": "guide", visibility: "hidden" });
-    layers.lines = el("polyline", { "class": "line", points: "" });
+    layers.lines = el("polyline", { "class": "line", points: "", "stroke-width": ds.line });
     layers.dots = el("g", {});
     layers.fx = el("g", {});
     [layers.fill, layers.extras, layers.outline, layers.lines, layers.guide, layers.dots, layers.fx].forEach(function (n) { board.appendChild(n); });
     pic.dots.forEach(function (p, k) {
       var g = el("g", { "class": "dot", "data-i": k, transform: "translate(" + p[0] + " " + p[1] + ")" });
-      g.appendChild(el("circle", { "class": "ring", r: 52, fill: "none", stroke: "#ffb400", "stroke-width": 10, visibility: "hidden" }));
-      g.appendChild(el("circle", { "class": "dot-core", r: 36 }));
-      var t = el("text", { "class": "dot-num", "font-size": k >= 9 ? 38 : 44, y: 2 });
+      g.appendChild(el("circle", { "class": "ring", r: ds.ring, fill: "none", stroke: "#ffb400", "stroke-width": ds.ringW, visibility: "hidden" }));
+      g.appendChild(el("circle", { "class": "dot-core", r: ds.r, "stroke-width": ds.stroke }));
+      var t = el("text", { "class": "dot-num", "font-size": k >= 9 ? ds.f2 : ds.f1, y: 2 });
       t.textContent = String(k + 1);
       g.appendChild(t);
       layers.dots.appendChild(g);
@@ -371,7 +553,7 @@
     confetti();
     sndDone();
     var banner = $("banner"); banner.classList.remove("show"); void banner.offsetWidth; banner.classList.add("show");
-    completed[pic.id] = true;
+    completed[doneKey(pic.id)] = true;
     try { localStorage.setItem("ctd-done", JSON.stringify(completed)); } catch (e) {}
     setTimeout(function () { done.classList.add("show"); }, 900);
   }
@@ -449,7 +631,8 @@
   // Small hook for automated testing (read-only view of state).
   window.ConnectDots = {
     pictures: PICTURES.map(function (p) { return { id: p.id, name: p.name, dots: p.dots }; }),
-    state: function () { return { current: current, progress: progress, finished: finished, muted: muted }; },
+    levels: LEVELS.map(function (lv) { return lv.map(function (p) { return { id: p.id, name: p.name, dots: p.dots }; }); }),
+    state: function () { return { current: current, progress: progress, finished: finished, muted: muted, level: level + 1 }; },
     start: startPicture
   };
 
