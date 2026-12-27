@@ -23,6 +23,8 @@ function persist(partial) {
   ui.syncAgeToggles();
   ui.syncMuteButton();
   audio.applyGain();
+  const soundOff = next.muted || (next.volume ?? 0.7) <= 0;
+  if (soundOff) audio.stopSpeech();
   if (engine) engine.updateSettings(next);
   return next;
 }
@@ -36,6 +38,19 @@ function feedbackFor(result) {
   return '';
 }
 
+// Speak an on-screen gameplay message aloud so children who can't read yet still hear it.
+let lastSpokenFeedback = null;
+function sayFeedback(text) {
+  if (!text) {
+    lastSpokenFeedback = null;
+    return;
+  }
+  // The same message can be set twice in a row (a miss, then the round result); say it once.
+  if (text === lastSpokenFeedback) return;
+  lastSpokenFeedback = text;
+  audio.speak(text);
+}
+
 function bindEngineEvents(instance) {
   return (event) => {
     const state = instance.getState();
@@ -46,6 +61,8 @@ function bindEngineEvents(instance) {
       keepCelebrationForNewColor = false;
       ui.clearLights();
       ui.setFeedback('Watch');
+      // "Watch" is shown, but not spoken: the color sounds start right after it.
+      lastSpokenFeedback = 'Watch';
       ui.setButtonsEnabled(state.mode, state.currentPlayer, false);
       ui.renderStars(state);
     }
@@ -55,6 +72,8 @@ function bindEngineEvents(instance) {
     if (event.type === 'illuminate') {
       // Lights are flashing: celebration pieces must never cover them.
       ui.clearCelebration();
+      // Stop any spoken prompt so it never talks over the color sounds.
+      audio.stopSpeech();
       ui.illuminate(event.color, true);
       audio.illuminate(event.color);
     }
@@ -62,7 +81,9 @@ function bindEngineEvents(instance) {
       ui.illuminate(event.color, false);
     }
     if (event.type === 'inputStart') {
+      const prompt = state.mode === 'together' ? 'Your turn' : 'Go!';
       ui.setFeedback(state.mode === 'together' ? '' : 'Go!');
+      sayFeedback(prompt);
       ui.setButtonsEnabled(state.mode, state.currentPlayer, true);
       ui.renderStars(state);
     }
@@ -72,6 +93,7 @@ function bindEngineEvents(instance) {
     if (event.type === 'mistake') {
       audio.mistake();
       ui.setFeedback('Nice try! Watch again!');
+      sayFeedback('Nice try! Watch again!');
     }
     if (event.type === 'playerComplete') {
       audio.correct();
@@ -79,7 +101,9 @@ function bindEngineEvents(instance) {
     if (event.type === 'roundResult') {
       ui.setButtonsEnabled(state.mode, state.currentPlayer, false);
       ui.renderStars(instance.getState());
-      ui.setFeedback(feedbackFor(event.result));
+      const feedback = feedbackFor(event.result);
+      ui.setFeedback(feedback);
+      sayFeedback(feedback);
       if (event.result.starAwardedTo) audio.star();
       if (event.result.tie || event.result.starAwardedTo === 'shared' || event.result.success) {
         ui.burstConfetti();
@@ -89,6 +113,7 @@ function bindEngineEvents(instance) {
       ui.renderPads(event.settings.colorCount);
       ui.celebrateNewColor(event.color);
       ui.setFeedback('A new color!');
+      sayFeedback('A new color!');
       ui.burstConfetti();
       keepCelebrationForNewColor = true;
       audio.newColor();
@@ -96,6 +121,7 @@ function bindEngineEvents(instance) {
     if (event.type === 'difficultyChanged') {
       ui.renderPads(event.settings.colorCount);
       ui.setFeedback('A little trickier!');
+      sayFeedback('A little trickier!');
     }
     if (event.type === 'ended') {
       gameActive = false;
@@ -124,11 +150,13 @@ function bindEngineEvents(instance) {
           theme: settings.theme,
         });
       }
+      audio.speak(document.getElementById('end-title').textContent);
     }
   };
 }
 
 function startGame(mode) {
+  audio.stopSpeech();
   audio.unlock();
   currentMode = mode;
   gameActive = true;
@@ -158,6 +186,7 @@ function startGame(mode) {
 
 function leaveGame() {
   gameActive = false;
+  audio.stopSpeech();
   if (engine) engine.stop();
   engine = null;
   ui.closeOverlays();
@@ -174,6 +203,7 @@ function requestExit() {
   }
   engine?.pause();
   ui.clearCelebration();
+  audio.stopSpeech();
   ui.openOverlay('exit');
 }
 
@@ -261,6 +291,7 @@ document.getElementById('btn-pause').addEventListener('click', () => {
   if (!engine || !gameActive) return;
   engine.pause();
   ui.clearCelebration();
+  audio.stopSpeech();
   ui.openOverlay('pause');
 });
 
@@ -272,6 +303,7 @@ document.getElementById('btn-resume').addEventListener('click', () => {
 document.getElementById('btn-restart').addEventListener('click', () => {
   ui.closeOverlays();
   ui.clearCelebration();
+  audio.stopSpeech();
   keepCelebrationForNewColor = false;
   engine?.restart();
   gameActive = true;
@@ -294,12 +326,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && gameActive && engine) {
     engine.pause();
     ui.clearCelebration();
+    audio.stopSpeech();
     ui.openOverlay('pause');
   }
 });
 
 window.addEventListener('pagehide', () => {
   if (gameActive && engine) engine.pause();
+  audio.stopSpeech();
 });
 
 window.addEventListener('orientationchange', () => {

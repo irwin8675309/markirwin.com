@@ -30,6 +30,7 @@ export function createAudioEngine({
   // Must be called synchronously from inside a user gesture (tap/click) so iPad Safari
   // creates and resumes the AudioContext while the gesture is still active.
   function unlock() {
+    unlockSpeech();
     const audio = ensure();
     if (!audio) return false;
     if (audio.state !== 'running') {
@@ -139,7 +140,92 @@ export function createAudioEngine({
     });
   }
 
+
+  // ---- Spoken prompts (Web Speech API, fully offline, built into iPad Safari) ----
+  const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
+  let speechUnlocked = false;
+  let chosenVoice = null;
+  const spoken = [];
+
+  function pickVoice() {
+    if (!synth) return null;
+    let voices = [];
+    try {
+      voices = synth.getVoices() || [];
+    } catch {
+      return null;
+    }
+    if (!voices.length) return null;
+    const english = voices.filter((v) => /^en([-_]|$)/i.test(v.lang || ''));
+    if (!english.length) return null;
+    const preferred = ['Samantha', 'Karen', 'Moira', 'Tessa', 'Serena', 'Google US English', 'Ava', 'Allison'];
+    for (const name of preferred) {
+      const hit = english.find((v) => (v.name || '').includes(name));
+      if (hit) return hit;
+    }
+    return english.find((v) => /^en[-_]US/i.test(v.lang || '')) || english[0];
+  }
+
+  if (synth && typeof synth.addEventListener === 'function') {
+    synth.addEventListener('voiceschanged', () => {
+      chosenVoice = pickVoice();
+    });
+  }
+
+  function speechAllowed() {
+    const settings = getSettings();
+    return !!synth && !settings.muted && (settings.volume ?? 0.7) > 0;
+  }
+
+  function stopSpeech() {
+    if (!synth) return;
+    try {
+      synth.cancel();
+    } catch {
+      // Ignore.
+    }
+  }
+
+  // iPad Safari only lets speech start after it has been used inside a user tap.
+  // Speak a silent utterance during the first tap to unlock it.
+  function unlockSpeech() {
+    if (!synth || speechUnlocked) return;
+    try {
+      const warm = new SpeechSynthesisUtterance(' ');
+      warm.volume = 0;
+      synth.speak(warm);
+      speechUnlocked = true;
+      chosenVoice = pickVoice();
+    } catch {
+      // Ignore.
+    }
+  }
+
+  function speak(text) {
+    if (!text || !speechAllowed()) return false;
+    stopSpeech();
+    try {
+      const utterance = new SpeechSynthesisUtterance(String(text));
+      const settings = getSettings();
+      if (!chosenVoice) chosenVoice = pickVoice();
+      if (chosenVoice) utterance.voice = chosenVoice;
+      utterance.lang = (chosenVoice && chosenVoice.lang) || 'en-US';
+      utterance.rate = 0.95;
+      utterance.pitch = 1.05;
+      utterance.volume = Math.max(0, Math.min(1, settings.volume ?? 0.7));
+      synth.speak(utterance);
+      spoken.push(String(text));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   return {
+    speak,
+    stopSpeech,
+    unlockSpeech,
+    spoken,
     unlock,
     applyGain,
     played,

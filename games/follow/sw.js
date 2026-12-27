@@ -1,6 +1,6 @@
 /* Offline cache for Follow the Color. All paths stay relative for subfolder hosting. */
 
-const CACHE_NAME = 'follow-the-color-v3';
+const CACHE_NAME = 'follow-the-color-v4';
 const ASSETS = [
   './',
   './index.html',
