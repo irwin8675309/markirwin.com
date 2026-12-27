@@ -1,0 +1,297 @@
+/** App bootstrap: menus, engine wiring, pause/visibility, PWA, and persistence. */
+
+import { GAME_NAME } from './config.js';
+import { createAudioEngine } from './audio.js';
+import { createRealClock } from './clock.js';
+import { createGameEngine } from './engine.js';
+import { createInputController, lockViewportGestures } from './input.js';
+import { createSettingsStore } from './settings.js';
+import { createUi } from './ui.js';
+
+const settingsStore = createSettingsStore();
+const audio = createAudioEngine({ getSettings: () => settingsStore.get() });
+const ui = createUi({ settingsStore, audio });
+const clock = createRealClock();
+
+let engine = null;
+let currentMode = null;
+let gameActive = false;
+
+function persist(partial) {
+  const next = settingsStore.set(partial);
+  ui.syncAgeToggles();
+  ui.syncMuteButton();
+  audio.applyGain();
+  if (engine) engine.updateSettings(next);
+  return next;
+}
+
+function feedbackFor(result) {
+  if (!result) return '';
+  if (result.message === 'success') return 'Yes!';
+  if (result.message === 'encourage' || result.message === 'tryAgain') return 'Nice try! Watch again!';
+  if (result.message === 'tie') return 'Both stars!';
+  if (result.message === 'player1' || result.message === 'player2') return 'Star!';
+  return '';
+}
+
+function bindEngineEvents(instance) {
+  return (event) => {
+    const state = instance.getState();
+    if (event.type === 'presenting') {
+      ui.clearLights();
+      ui.setFeedback('Watch');
+      ui.setButtonsEnabled(state.mode, state.currentPlayer, false);
+      ui.renderStars(state);
+    }
+    if (event.type === 'visualReset') {
+      ui.visualReset();
+    }
+    if (event.type === 'illuminate') {
+      ui.illuminate(event.color, true);
+      audio.illuminate(event.color);
+    }
+    if (event.type === 'dim') {
+      ui.illuminate(event.color, false);
+    }
+    if (event.type === 'inputStart') {
+      ui.setFeedback(state.mode === 'together' ? '' : 'Go!');
+      ui.setButtonsEnabled(state.mode, state.currentPlayer, true);
+      ui.renderStars(state);
+    }
+    if (event.type === 'press') {
+      audio.press(event.color);
+    }
+    if (event.type === 'mistake') {
+      audio.mistake();
+      ui.setFeedback('Nice try! Watch again!');
+    }
+    if (event.type === 'playerComplete') {
+      audio.correct();
+    }
+    if (event.type === 'roundResult') {
+      ui.setButtonsEnabled(state.mode, state.currentPlayer, false);
+      ui.renderStars(instance.getState());
+      ui.setFeedback(feedbackFor(event.result));
+      if (event.result.starAwardedTo) audio.star();
+      if (event.result.tie || event.result.starAwardedTo === 'shared' || event.result.success) {
+        ui.burstConfetti();
+      }
+    }
+    if (event.type === 'colorAdded') {
+      ui.renderPads(event.settings.colorCount);
+      ui.celebrateNewColor(event.color);
+      ui.setFeedback('A new color!');
+      ui.burstConfetti();
+      audio.newColor();
+    }
+    if (event.type === 'difficultyChanged') {
+      ui.renderPads(event.settings.colorCount);
+      ui.setFeedback('A little trickier!');
+    }
+    if (event.type === 'ended') {
+      gameActive = false;
+      audio.complete();
+      const settings = settingsStore.get();
+      if (state.mode === 'together') {
+        settingsStore.updateBests({ togetherLength: Math.max(settings.personalBests.togetherLength, state.sequence.length) });
+        ui.showEnd({
+          title: 'You did it together!',
+          copy: `You followed ${state.sequence.length} colors and earned ${state.stars.shared} stars.`,
+          theme: settings.theme,
+        });
+      } else if (state.mode === 'practice') {
+        settingsStore.updateBests({ practiceLength: Math.max(settings.personalBests.practiceLength, state.sequence.length) });
+        ui.showEnd({
+          title: 'Wonderful practice!',
+          copy: `You remembered a pattern of ${state.sequence.length} colors.`,
+          theme: settings.theme,
+        });
+      } else {
+        const best = Math.max(state.stars[1], state.stars[2]);
+        settingsStore.updateBests({ againstStars: Math.max(settings.personalBests.againstStars, best) });
+        ui.showEnd({
+          title: 'Great racing, both of you!',
+          copy: `Stars: ${state.stars[1]} and ${state.stars[2]}. Everyone gets a cheer!`,
+          theme: settings.theme,
+        });
+      }
+    }
+  };
+}
+
+function startGame(mode) {
+  audio.unlock();
+  currentMode = mode;
+  gameActive = true;
+  const settings = settingsStore.get();
+  ui.closeOverlays();
+  ui.clearConfetti();
+  ui.showScreen('game');
+  ui.applyCurrentTheme();
+  ui.renderPads(settings.colorCount);
+  engine = createGameEngine({
+    mode,
+    settings,
+    clock,
+    onEvent: (event) => bindEngineEvents(engine)(event),
+  });
+  engine.start();
+  window.__FTC__ = {
+    getState: () => engine.getState(),
+    handleInput: (playerId, color) => engine.handleInput(playerId, color),
+    pause: () => engine.pause(),
+    resume: () => engine.resume(),
+    restart: () => engine.restart(),
+    settings: () => settingsStore.get(),
+  };
+}
+
+function leaveGame() {
+  gameActive = false;
+  if (engine) engine.stop();
+  engine = null;
+  ui.closeOverlays();
+  ui.clearConfetti();
+  ui.showScreen('home');
+  ui.syncAgeToggles();
+}
+
+function requestExit() {
+  if (!gameActive) {
+    leaveGame();
+    return;
+  }
+  engine?.pause();
+  ui.openOverlay('exit');
+}
+
+const input = createInputController({
+  lockoutMs: settingsStore.get().inputLockoutMs,
+  onColorPress(playerId, color) {
+    if (!engine) return;
+    engine.handleInput(playerId, color);
+  },
+});
+input.bind(document.getElementById('game-board'));
+lockViewportGestures();
+
+document.getElementById('home-age-balance').addEventListener('click', () => {
+  audio.unlock();
+  audio.ui();
+  persist({ ageBalancing: !settingsStore.get().ageBalancing });
+});
+
+document.querySelectorAll('[data-start-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => startGame(btn.dataset.startMode));
+});
+
+document.querySelectorAll('[data-open]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.unlock();
+    const target = btn.dataset.open;
+    if (target === 'difficulty') ui.renderDifficulty();
+    if (target === 'themes') ui.renderThemes();
+    if (target === 'settings') {
+      ui.renderSettings();
+      ui.syncAgeToggles();
+    }
+    ui.showScreen(target);
+  });
+});
+
+document.getElementById('difficulty-choices').addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-difficulty]');
+  if (!btn) return;
+  settingsStore.applyDifficulty(btn.dataset.difficulty);
+  ui.renderDifficulty();
+});
+
+document.getElementById('theme-choices').addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-theme-id]');
+  if (!btn) return;
+  persist({ theme: btn.dataset.themeId });
+  ui.applyCurrentTheme();
+  ui.renderThemes();
+});
+
+document.getElementById('settings-list').addEventListener('input', (event) => {
+  const t = event.target;
+  if (t.id === 'settings-volume') persist({ volume: Number(t.value) / 100, muted: false });
+  if (t.id === 'settings-colors') persist({ colorCount: Number(t.value), autoRampColors: false, maxColorCount: Number(t.value) });
+  if (t.id === 'settings-illumination') persist({ illuminationMs: Number(t.value) });
+  if (t.id === 'settings-pause') persist({ pauseMs: Number(t.value) });
+  if (t.id === 'settings-length') persist({ maxSequenceLength: Number(t.value) });
+  if (t.id === 'settings-rounds') persist({ rounds: Number(t.value) });
+  if (t.id === 'settings-score') persist({ winningScore: Number(t.value) });
+  if (t.id === 'settings-younger') persist({ youngerPlayer: Number(t.value) });
+  const label = document.querySelector(`[data-value-for="${t.id}"]`);
+  if (label) label.textContent = t.value;
+});
+
+document.getElementById('settings-list').addEventListener('change', (event) => {
+  const t = event.target;
+  if (t.id === 'settings-muted') persist({ muted: !t.checked });
+  if (t.id === 'settings-age-balance') persist({ ageBalancing: t.checked });
+  if (t.id === 'settings-auto') persist({ autoDifficulty: t.checked });
+  if (t.id === 'settings-timer') persist({ responseTimerMs: t.checked ? 14000 : 0 });
+});
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+  if (!engine || !gameActive) return;
+  engine.pause();
+  ui.openOverlay('pause');
+});
+
+document.getElementById('btn-resume').addEventListener('click', () => {
+  ui.closeOverlays();
+  engine?.resume();
+});
+
+document.getElementById('btn-restart').addEventListener('click', () => {
+  ui.closeOverlays();
+  engine?.restart();
+  gameActive = true;
+});
+
+document.getElementById('btn-exit').addEventListener('click', requestExit);
+document.getElementById('btn-stay').addEventListener('click', () => {
+  ui.closeOverlays();
+  engine?.resume();
+});
+document.getElementById('btn-confirm-exit').addEventListener('click', leaveGame);
+document.getElementById('btn-play-again').addEventListener('click', () => startGame(currentMode));
+document.getElementById('btn-end-home').addEventListener('click', leaveGame);
+
+document.getElementById('btn-mute').addEventListener('click', () => {
+  persist({ muted: !settingsStore.get().muted });
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && gameActive && engine) {
+    engine.pause();
+    ui.openOverlay('pause');
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  if (gameActive && engine) engine.pause();
+});
+
+window.addEventListener('orientationchange', () => {
+  ui.clearLights();
+  ui.clearConfetti();
+});
+window.addEventListener('resize', () => {
+  ui.clearConfetti();
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+document.title = GAME_NAME;
+ui.showScreen('home');
+ui.syncAgeToggles();

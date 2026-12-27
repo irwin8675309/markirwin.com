@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="rainbow">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Follow the Color" />
+    <meta name="theme-color" content="#fff4df" />
+    <meta name="description" content="Follow the Color is a two-player color memory game for sisters sharing one iPad." />
+    <title>Follow the Color</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <section id="screen-home" class="screen is-active" aria-label="Home">
+        <div class="home-wrap">
+          <div class="brand">
+            <div id="home-logo"></div>
+            <h1>Follow the Color</h1>
+          </div>
+          <div class="home-rainbow" id="home-rainbow" aria-hidden="true"></div>
+          <div class="mode-grid">
+            <button class="big-btn is-primary" data-start-mode="together" id="btn-together" aria-current="true"></button>
+            <button class="big-btn" data-start-mode="against" id="btn-against"></button>
+            <button class="big-btn" data-start-mode="practice" id="btn-practice"></button>
+          </div>
+          <button class="age-toggle" id="home-age-balance" type="button" aria-pressed="false">
+            <span class="age-copy"><span id="home-age-icon"></span> Age Balance</span>
+            <span class="switch" aria-hidden="true"></span>
+          </button>
+          <div class="tool-grid">
+            <button class="tool-btn" data-open="difficulty" id="btn-difficulty"></button>
+            <button class="tool-btn" data-open="themes" id="btn-themes"></button>
+            <button class="tool-btn" data-open="settings" id="btn-settings"></button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-difficulty" class="screen" aria-label="Difficulty">
+        <div class="panel-wrap">
+          <div class="panel-head">
+            <button class="icon-btn" data-open="home" aria-label="Back"></button>
+            <h2>Difficulty</h2>
+          </div>
+          <div class="choice-grid" id="difficulty-choices"></div>
+        </div>
+      </section>
+
+      <section id="screen-themes" class="screen" aria-label="Themes">
+        <div class="panel-wrap">
+          <div class="panel-head">
+            <button class="icon-btn" data-open="home" aria-label="Back"></button>
+            <h2>Themes</h2>
+          </div>
+          <div class="choice-grid" id="theme-choices"></div>
+        </div>
+      </section>
+
+      <section id="screen-settings" class="screen" aria-label="Settings">
+        <div class="panel-wrap">
+          <div class="panel-head">
+            <button class="icon-btn" data-open="home" aria-label="Back"></button>
+            <h2>Settings</h2>
+          </div>
+          <div class="settings-list" id="settings-list"></div>
+        </div>
+      </section>
+
+      <section id="screen-game" class="screen" aria-label="Game">
+        <div class="game-hud">
+          <button class="icon-btn" id="btn-pause" aria-label="Pause"></button>
+          <button class="icon-btn" id="btn-mute" aria-label="Sound"></button>
+        </div>
+        <div class="game-board" id="game-board">
+          <div id="theme-decor"></div>
+          <div class="player-zone player-2" data-player-zone="2">
+            <div class="player-meta" id="meta-2"></div>
+            <div class="button-grid" id="buttons-2"></div>
+          </div>
+          <div class="center-stage">
+            <div class="center-display" id="center-display"></div>
+            <div class="feedback-banner" id="feedback-banner" aria-live="polite"></div>
+            <div class="star-row" id="shared-stars"></div>
+          </div>
+          <div class="player-zone player-1" data-player-zone="1">
+            <div class="player-meta" id="meta-1"></div>
+            <div class="button-grid" id="buttons-1"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="overlay" id="overlay-pause">
+      <div class="dialog">
+        <h2>Paused</h2>
+        <div class="dialog-actions">
+          <button class="big-btn" id="btn-resume">Keep Playing</button>
+          <button class="ghost-btn" id="btn-restart">Start Over</button>
+          <button class="ghost-btn" id="btn-exit">Home</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay-exit">
+      <div class="dialog">
+        <h2>Leave this game?</h2>
+        <div class="dialog-actions">
+          <button class="big-btn" id="btn-stay">Keep Playing</button>
+          <button class="ghost-btn" id="btn-confirm-exit">Go Home</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlay-end">
+      <div class="dialog">
+        <div class="celebrate-art" id="celebrate-art"></div>
+        <h2 id="end-title">You did it!</h2>
+        <p id="end-copy">Great following the colors together.</p>
+        <div class="dialog-actions">
+          <button class="big-btn" id="btn-play-again">Play Again</button>
+          <button class="ghost-btn" id="btn-end-home">Home</button>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
