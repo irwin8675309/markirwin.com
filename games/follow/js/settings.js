@@ -26,6 +26,7 @@ export function sanitizeSettings(input = {}) {
   const youngerPlayer = base.youngerPlayer === 2 ? 2 : 1;
 
   return {
+    version: 2,
     theme,
     difficulty,
     volume: clamp(asNumber(base.volume, DEFAULT_SETTINGS.volume), LIMITS.volume.min, LIMITS.volume.max),
@@ -91,7 +92,10 @@ export function nextDifficulty(current) {
 
 export function createSettingsStore(storage) {
   const backend = resolveStorage(storage);
-  let current = sanitizeSettings(loadJson(backend) || DEFAULT_SETTINGS);
+  const stored = loadJson(backend);
+  // Saved games from before per-child turns used 6 Easy rounds; 8 gives each child four turns.
+  if (stored && !stored.version && stored.difficulty === 'easy' && stored.rounds === 6) stored.rounds = 8;
+  let current = sanitizeSettings(stored || DEFAULT_SETTINGS);
 
   return {
     get() {

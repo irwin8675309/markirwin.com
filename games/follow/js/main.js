@@ -33,6 +33,7 @@ function feedbackFor(result) {
   if (!result) return '';
   if (result.message === 'success') return 'Yes!';
   if (result.message === 'encourage' || result.message === 'tryAgain') return 'Nice try! Watch again!';
+  if (result.message === 'movingOn') return 'Great trying! Here is a new one!';
   if (result.message === 'tie') return 'Both stars!';
   if (result.message === 'player1' || result.message === 'player2') return 'Star!';
   return '';
@@ -54,6 +55,12 @@ function sayFeedback(text) {
 function bindEngineEvents(instance) {
   return (event) => {
     const state = instance.getState();
+    if (event.type === 'board') {
+      ui.renderPads(event.colorCount);
+    }
+    if (event.type === 'hint') {
+      ui.showHint(event.playerId, event.color);
+    }
     if (event.type === 'presenting') {
       // A new sequence is about to play: drop any confetti left from the round win
       // unless this is the "A new color!" moment, which gets to finish before the first light.
@@ -74,7 +81,8 @@ function bindEngineEvents(instance) {
       ui.clearCelebration();
       // Stop any spoken prompt so it never talks over the color sounds.
       audio.stopSpeech();
-      ui.illuminate(event.color, true);
+      const lit = state.mode === 'against' ? [1, 2] : [state.mode === 'practice' ? 1 : state.currentPlayer];
+      ui.illuminate(event.color, true, lit);
       audio.illuminate(event.color);
     }
     if (event.type === 'dim') {
@@ -88,29 +96,34 @@ function bindEngineEvents(instance) {
       ui.renderStars(state);
     }
     if (event.type === 'press') {
+      ui.clearHint();
       audio.press(event.color);
     }
     if (event.type === 'mistake') {
       audio.mistake();
-      ui.setFeedback('Nice try! Watch again!');
-      sayFeedback('Nice try! Watch again!');
+      // On the last miss the round result says we are moving on instead.
+      if (!event.movingOn) {
+        ui.setFeedback('Nice try! Watch again!');
+        sayFeedback('Nice try! Watch again!');
+      }
     }
     if (event.type === 'playerComplete') {
       audio.correct();
     }
     if (event.type === 'roundResult') {
+      ui.clearHint();
       ui.setButtonsEnabled(state.mode, state.currentPlayer, false);
       ui.renderStars(instance.getState());
       const feedback = feedbackFor(event.result);
       ui.setFeedback(feedback);
       sayFeedback(feedback);
       if (event.result.starAwardedTo) audio.star();
-      if (event.result.tie || event.result.starAwardedTo === 'shared' || event.result.success) {
+      if (event.result.tie || event.result.starAwardedTo === 'shared' || event.result.success || event.result.movingOn) {
         ui.burstConfetti();
       }
     }
     if (event.type === 'colorAdded') {
-      ui.renderPads(event.settings.colorCount);
+      ui.renderPads(event.colorCount);
       ui.celebrateNewColor(event.color);
       ui.setFeedback('A new color!');
       sayFeedback('A new color!');
@@ -128,10 +141,10 @@ function bindEngineEvents(instance) {
       audio.complete();
       const settings = settingsStore.get();
       if (state.mode === 'together') {
-        settingsStore.updateBests({ togetherLength: Math.max(settings.personalBests.togetherLength, state.sequence.length) });
+        settingsStore.updateBests({ togetherLength: Math.max(settings.personalBests.togetherLength, state.longest) });
         ui.showEnd({
           title: 'You did it together!',
-          copy: `You followed ${state.sequence.length} colors and earned ${state.stars.shared} stars.`,
+          copy: `You followed ${state.longest} colors and earned ${state.stars.shared} stars.`,
           theme: settings.theme,
         });
       } else if (state.mode === 'practice') {

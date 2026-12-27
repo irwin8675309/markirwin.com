@@ -34,7 +34,7 @@ export const DIFFICULTY_PRESETS = {
     pauseMs: 480,
     resetMs: 280,
     maxSequenceLength: 5,
-    rounds: 6,
+    rounds: 8,
     winningScore: 4,
     responseTimerMs: 0,
     replayOnMistake: true,
@@ -81,6 +81,17 @@ export const TIMING = {
   startCountdownMs: 600,
   celebrationMs: 2800,
   autoProgressRounds: 3,
+};
+
+/** Play Together on Easy: each child grows her own pattern. */
+export const CHILD_LEVELS = {
+  younger: { startLength: 1, maxLength: 3, maxColors: 2 },
+  older: { startLength: 2, maxLength: 5, maxColors: 4 },
+};
+
+export const HELP = {
+  hintAfterMisses: 2,
+  moveOnAfterMisses: 3,
 };
 
 export const LIMITS = {

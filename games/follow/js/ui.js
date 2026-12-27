@@ -141,10 +141,10 @@ export function createUi({ settingsStore, audio }) {
       </div>
       <div class="setting-row">
         <div class="row-line">
-          <span class="setting-label">Younger sister sits at</span>
+          <span class="setting-label">Younger sister plays on</span>
           <select id="settings-younger">
-            <option value="1" ${s.youngerPlayer === 1 ? 'selected' : ''}>This side</option>
-            <option value="2" ${s.youngerPlayer === 2 ? 'selected' : ''}>The other side</option>
+            <option value="1" ${s.youngerPlayer === 1 ? 'selected' : ''}>Bottom (or right)</option>
+            <option value="2" ${s.youngerPlayer === 2 ? 'selected' : ''}>Top (or left)</option>
           </select>
         </div>
       </div>
@@ -206,14 +206,27 @@ export function createUi({ settingsStore, audio }) {
     document.querySelector('[data-player-zone="2"]').style.opacity = mode === 'practice' ? '0.35' : '1';
   }
 
-  function illuminate(color, on) {
+  function illuminate(color, on, players = []) {
+    document.querySelectorAll(`.color-btn[data-color="${color}"]`).forEach((btn) => {
+      btn.classList.toggle('is-lit', on && players.includes(Number(btn.dataset.player)));
+    });
     document.querySelectorAll(`.center-pad[data-color="${color}"]`).forEach((pad) => {
       pad.classList.toggle('is-lit', on);
       pad.classList.remove('is-reset');
     });
   }
 
+  function showHint(playerId, color) {
+    clearHint();
+    document.querySelector(`.color-btn[data-player="${playerId}"][data-color="${color}"]`)?.classList.add('is-hint');
+  }
+
+  function clearHint() {
+    document.querySelectorAll('.color-btn.is-hint').forEach((btn) => btn.classList.remove('is-hint'));
+  }
+
   function visualReset() {
+    document.querySelectorAll('.color-btn').forEach((btn) => btn.classList.remove('is-lit'));
     document.querySelectorAll('.center-pad').forEach((pad) => {
       pad.classList.remove('is-lit');
       pad.classList.add('is-reset');
@@ -221,6 +234,8 @@ export function createUi({ settingsStore, audio }) {
   }
 
   function clearLights() {
+    clearHint();
+    document.querySelectorAll('.color-btn').forEach((btn) => btn.classList.remove('is-lit'));
     document.querySelectorAll('.center-pad').forEach((pad) => {
       pad.classList.remove('is-lit', 'is-reset');
     });
@@ -342,6 +357,8 @@ export function createUi({ settingsStore, audio }) {
     celebrateNewColor,
     setButtonsEnabled,
     illuminate,
+    showHint,
+    clearHint,
     visualReset,
     clearLights,
     renderStars,

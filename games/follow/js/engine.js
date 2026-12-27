@@ -1,6 +1,6 @@
 /** Follow the Color state machine. UI-free so tests can drive every rule. */
 
-import { COLOR_IDS, paletteFor } from './config.js';
+import { CHILD_LEVELS, COLOR_IDS, HELP, paletteFor } from './config.js';
 import { nextDifficulty } from './settings.js';
 import { createSequence, extendSequence, hasConsecutiveRepeat } from './sequence.js';
 
@@ -54,6 +54,10 @@ export function createGameEngine({
     lastResult: null,
     winner: null,
     settings: { ...settings },
+    kids: null,
+    misses: 0,
+    longest: 0,
+    boardColors: settings.colorCount,
   };
 
   function emit(type, payload = {}) {
@@ -77,6 +81,10 @@ export function createGameEngine({
       successfulRounds: state.successfulRounds,
       lastResult: state.lastResult ? { ...state.lastResult } : null,
       winner: state.winner,
+      longest: state.longest,
+      misses: state.misses,
+      perChild: !!state.kids,
+      boardColors: state.boardColors,
       settings: { ...state.settings },
       acceptingInput: state.phase === PHASES.INPUT && clock.now() >= state.inputOpensAt,
     };
@@ -84,6 +92,60 @@ export function createGameEngine({
 
   function palette() {
     return paletteFor(state.settings.colorCount);
+  }
+
+  function createKids() {
+    const make = (playerId) => {
+      const level = playerId === state.settings.youngerPlayer ? CHILD_LEVELS.younger : CHILD_LEVELS.older;
+      const maxLength = Math.min(level.maxLength, state.settings.maxSequenceLength);
+      return { level, maxLength, wins: 0, colors: 0, sequence: [] };
+    };
+    return { 1: make(1), 2: make(2) };
+  }
+
+  function kidColors(kid) {
+    const { colorCount, maxColorCount, autoRampColors, colorRampEvery } = state.settings;
+    const ceiling = Math.min(kid.level.maxColors, Math.max(colorCount, maxColorCount || colorCount));
+    const ramp = autoRampColors ? Math.floor(kid.wins / (colorRampEvery || 2)) : 0;
+    return Math.min(ceiling, colorCount + ramp);
+  }
+
+  function freshSequence(length, colors) {
+    let sequence = createSequence(colors, rng);
+    while (sequence.length < length) sequence = extendSequence(sequence, colors, rng);
+    return sequence;
+  }
+
+  // Put the current child's own pattern and colors on the board.
+  function loadKidTurn() {
+    const kid = state.kids[state.currentPlayer];
+    const count = kidColors(kid);
+    const colors = paletteFor(count);
+    const isNewColor = kid.colors > 0 && count > kid.colors;
+    kid.colors = count;
+    if (!kid.sequence.length) {
+      kid.sequence = freshSequence(Math.min(kid.level.startLength, kid.maxLength), colors);
+    }
+    state.sequence = kid.sequence.slice();
+    state.boardColors = count;
+    if (isNewColor) emit('colorAdded', { color: COLOR_IDS[count - 1], colorCount: count });
+    else emit('board', { colorCount: count });
+  }
+
+  // Grow after a success; ease off by one after moving on.
+  function updateKid(result) {
+    const kid = state.kids[state.currentPlayer];
+    const length = kid.sequence.length;
+    if (!result.movingOn) kid.wins += 1;
+    const colors = paletteFor(kidColors(kid));
+    if (result.movingOn) kid.sequence = freshSequence(Math.max(1, length - 1), colors);
+    else if (length < kid.maxLength) kid.sequence = extendSequence(kid.sequence, colors, rng);
+    else kid.sequence = freshSequence(length, colors);
+  }
+
+  function emitHint(playerId) {
+    if (state.mode === 'against' || state.misses < HELP.hintAfterMisses) return;
+    emit('hint', { playerId, color: state.sequence[state.players[playerId].progress] });
   }
 
   function activePlayers() {
@@ -117,6 +179,7 @@ export function createGameEngine({
       if (nextCount > state.settings.colorCount) {
         const added = COLOR_IDS[nextCount - 1];
         state.settings = { ...state.settings, colorCount: nextCount };
+        state.boardColors = nextCount;
         emit('colorAdded', { color: added, colorCount: nextCount, settings: { ...state.settings } });
       }
     }
@@ -134,6 +197,7 @@ export function createGameEngine({
           hard: { colorCount: 4, maxColorCount: 4, autoRampColors: false, illuminationMs: 440, pauseMs: 200, resetMs: 200, maxSequenceLength: 12, responseTimerMs: 14000 },
         };
         state.settings = { ...state.settings, difficulty: next, ...presets[next] };
+        state.boardColors = state.settings.colorCount;
         emit('difficultyChanged', { difficulty: next, settings: { ...state.settings } });
       }
     }
@@ -179,6 +243,7 @@ export function createGameEngine({
       players: activePlayers(),
       sequenceLength: state.sequence.length,
     });
+    emitHint(activePlayers()[0]);
     if (state.settings.responseTimerMs > 0 && state.mode !== 'practice') {
       later(onResponseTimeout, state.settings.responseTimerMs);
     }
@@ -253,8 +318,10 @@ export function createGameEngine({
       state.stars[2] += 1;
       result.message = 'player2';
     } else {
-      result.replay = true;
-      result.message = 'tryAgain';
+      state.misses += 1;
+      result.movingOn = state.misses >= HELP.moveOnAfterMisses;
+      result.replay = !result.movingOn;
+      result.message = result.movingOn ? 'movingOn' : 'tryAgain';
     }
 
     if (p1.success || p2.success) state.successfulRounds += 1;
@@ -276,6 +343,7 @@ export function createGameEngine({
     };
 
     if (player.success) {
+      state.longest = Math.max(state.longest, state.sequence.length);
       state.successfulRounds += 1;
       if (state.mode === 'together') {
         state.stars.shared += 1;
@@ -284,8 +352,10 @@ export function createGameEngine({
       result.message = 'success';
     } else {
       const generous = state.mode === 'together' || state.mode === 'practice' || state.settings.difficulty === 'easy';
-      result.replay = generous || state.settings.replayOnMistake !== false;
-      result.message = 'encourage';
+      state.misses += 1;
+      result.movingOn = state.misses >= HELP.moveOnAfterMisses;
+      result.replay = !result.movingOn && (generous || state.settings.replayOnMistake !== false);
+      result.message = result.movingOn ? 'movingOn' : 'encourage';
     }
     return result;
   }
@@ -297,6 +367,7 @@ export function createGameEngine({
       }
     }
     if (state.round >= state.settings.rounds) return true;
+    if (state.kids) return false;
     if (result.success !== false && !result.replay && state.sequence.length >= state.settings.maxSequenceLength) {
       return true;
     }
@@ -319,7 +390,7 @@ export function createGameEngine({
     emit('ended', {
       winner: state.winner,
       stars: { ...state.stars },
-      sequenceLength: state.sequence.length,
+      sequenceLength: state.longest,
       round: state.round,
     });
   }
@@ -338,12 +409,27 @@ export function createGameEngine({
         presentSequence();
         return;
       }
+      state.misses = 0;
+      if (state.kids) {
+        updateKid(result);
+        state.currentPlayer = state.currentPlayer === 1 ? 2 : 1;
+        state.round += 1;
+        if (state.round > state.settings.rounds) {
+          endGame();
+          return;
+        }
+        loadKidTurn();
+        presentSequence();
+        return;
+      }
       if (state.mode === 'together') {
         state.currentPlayer = state.currentPlayer === 1 ? 2 : 1;
       }
-      maybeAutoProgress();
+      if (!result.movingOn) maybeAutoProgress();
       state.round += 1;
-      if (state.sequence.length === 0) {
+      if (result.movingOn) {
+        state.sequence = freshSequence(Math.max(1, state.sequence.length - 1), palette());
+      } else if (state.sequence.length === 0) {
         state.sequence = createSequence(palette(), rng);
       } else if (state.sequence.length < state.settings.maxSequenceLength) {
         state.sequence = extendSequence(state.sequence, palette(), rng);
@@ -364,7 +450,7 @@ export function createGameEngine({
     state.lastResult = result;
     state.phase = PHASES.FEEDBACK;
     emit('roundResult', { result, stars: { ...state.stars } });
-    const wait = result.replay || result.message === 'encourage' || result.message === 'tryAgain'
+    const wait = result.replay || result.movingOn || result.message === 'encourage' || result.message === 'tryAgain'
       ? state.settings.mistakeFeedbackMs
       : state.settings.feedbackMs;
     later(() => advanceAfterFeedback(result), wait);
@@ -387,8 +473,13 @@ export function createGameEngine({
     state.lastResult = null;
     state.winner = null;
     state.pausedFrom = null;
+    state.misses = 0;
+    state.longest = 0;
+    state.boardColors = state.settings.colorCount;
+    state.kids = state.mode === 'together' && state.settings.difficulty === 'easy' ? createKids() : null;
     state.sequence = createSequence(palette(), rng);
     emit('started', { mode: state.mode, round: state.round });
+    if (state.kids) loadKidTurn();
     presentSequence();
     return snapshot();
   }
@@ -424,7 +515,8 @@ export function createGameEngine({
     if (color !== expected) {
       player.done = true;
       player.success = false;
-      emit('mistake', { playerId, color, expected });
+      const movingOn = state.mode !== 'against' && state.misses + 1 >= HELP.moveOnAfterMisses;
+      emit('mistake', { playerId, color, expected, movingOn });
       state.phase = PHASES.INPUT;
       maybeFinishRound();
       return { ignored: false, correct: false, expected };
@@ -437,6 +529,8 @@ export function createGameEngine({
       player.success = true;
       player.finishTime = at;
       emit('playerComplete', { playerId, finishTime: at });
+    } else {
+      emitHint(playerId);
     }
     state.phase = PHASES.INPUT;
     maybeFinishRound();
