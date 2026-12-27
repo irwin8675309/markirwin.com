@@ -16,6 +16,7 @@ const clock = createRealClock();
 let engine = null;
 let currentMode = null;
 let gameActive = false;
+let keepCelebrationForNewColor = false;
 
 function persist(partial) {
   const next = settingsStore.set(partial);
@@ -39,6 +40,10 @@ function bindEngineEvents(instance) {
   return (event) => {
     const state = instance.getState();
     if (event.type === 'presenting') {
+      // A new sequence is about to play: drop any confetti left from the round win
+      // unless this is the "A new color!" moment, which gets to finish before the first light.
+      if (!keepCelebrationForNewColor) ui.clearCelebration();
+      keepCelebrationForNewColor = false;
       ui.clearLights();
       ui.setFeedback('Watch');
       ui.setButtonsEnabled(state.mode, state.currentPlayer, false);
@@ -48,6 +53,8 @@ function bindEngineEvents(instance) {
       ui.visualReset();
     }
     if (event.type === 'illuminate') {
+      // Lights are flashing: celebration pieces must never cover them.
+      ui.clearCelebration();
       ui.illuminate(event.color, true);
       audio.illuminate(event.color);
     }
@@ -83,6 +90,7 @@ function bindEngineEvents(instance) {
       ui.celebrateNewColor(event.color);
       ui.setFeedback('A new color!');
       ui.burstConfetti();
+      keepCelebrationForNewColor = true;
       audio.newColor();
     }
     if (event.type === 'difficultyChanged') {
@@ -126,7 +134,8 @@ function startGame(mode) {
   gameActive = true;
   const settings = settingsStore.get();
   ui.closeOverlays();
-  ui.clearConfetti();
+  ui.clearCelebration();
+  keepCelebrationForNewColor = false;
   ui.showScreen('game');
   ui.applyCurrentTheme();
   ui.renderPads(settings.colorCount);
@@ -152,7 +161,8 @@ function leaveGame() {
   if (engine) engine.stop();
   engine = null;
   ui.closeOverlays();
-  ui.clearConfetti();
+  ui.clearCelebration();
+  keepCelebrationForNewColor = false;
   ui.showScreen('home');
   ui.syncAgeToggles();
 }
@@ -163,6 +173,7 @@ function requestExit() {
     return;
   }
   engine?.pause();
+  ui.clearCelebration();
   ui.openOverlay('exit');
 }
 
@@ -175,6 +186,12 @@ const input = createInputController({
 });
 input.bind(document.getElementById('game-board'));
 lockViewportGestures();
+
+// iPad Safari only allows audio to start inside a user gesture. Unlock on the first
+// touch/click anywhere (capture phase, synchronously) so the first demo has sound.
+['pointerdown', 'touchend', 'mousedown', 'keydown'].forEach((type) => {
+  document.addEventListener(type, () => audio.unlock(), { capture: true, passive: true });
+});
 
 document.getElementById('home-age-balance').addEventListener('click', () => {
   audio.unlock();
@@ -190,6 +207,7 @@ document.querySelectorAll('[data-open]').forEach((btn) => {
   btn.addEventListener('click', () => {
     audio.unlock();
     const target = btn.dataset.open;
+    ui.clearCelebration();
     if (target === 'difficulty') ui.renderDifficulty();
     if (target === 'themes') ui.renderThemes();
     if (target === 'settings') {
@@ -204,6 +222,7 @@ document.getElementById('difficulty-choices').addEventListener('click', (event) 
   const btn = event.target.closest('[data-difficulty]');
   if (!btn) return;
   settingsStore.applyDifficulty(btn.dataset.difficulty);
+  ui.clearCelebration();
   ui.renderDifficulty();
 });
 
@@ -211,6 +230,7 @@ document.getElementById('theme-choices').addEventListener('click', (event) => {
   const btn = event.target.closest('[data-theme-id]');
   if (!btn) return;
   persist({ theme: btn.dataset.themeId });
+  ui.clearCelebration();
   ui.applyCurrentTheme();
   ui.renderThemes();
 });
@@ -240,6 +260,7 @@ document.getElementById('settings-list').addEventListener('change', (event) => {
 document.getElementById('btn-pause').addEventListener('click', () => {
   if (!engine || !gameActive) return;
   engine.pause();
+  ui.clearCelebration();
   ui.openOverlay('pause');
 });
 
@@ -250,6 +271,8 @@ document.getElementById('btn-resume').addEventListener('click', () => {
 
 document.getElementById('btn-restart').addEventListener('click', () => {
   ui.closeOverlays();
+  ui.clearCelebration();
+  keepCelebrationForNewColor = false;
   engine?.restart();
   gameActive = true;
 });
@@ -270,6 +293,7 @@ document.getElementById('btn-mute').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && gameActive && engine) {
     engine.pause();
+    ui.clearCelebration();
     ui.openOverlay('pause');
   }
 });
@@ -280,10 +304,10 @@ window.addEventListener('pagehide', () => {
 
 window.addEventListener('orientationchange', () => {
   ui.clearLights();
-  ui.clearConfetti();
+  ui.clearCelebration();
 });
 window.addEventListener('resize', () => {
-  ui.clearConfetti();
+  ui.clearCelebration();
 });
 
 if ('serviceWorker' in navigator) {

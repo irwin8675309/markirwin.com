@@ -1,6 +1,5 @@
 /** Original Web Audio motifs. Each color has a distinct playful cue. */
 
-import { COLOR_META, COLOR_MOTIFS } from './config.js';
 
 export function createAudioEngine({
   getSettings = () => ({ volume: 0.7, muted: false, theme: 'rainbow' }),
@@ -28,17 +27,37 @@ export function createAudioEngine({
     master.gain.setTargetAtTime(volume, ctx.currentTime, 0.02);
   }
 
-  async function unlock() {
+  // Must be called synchronously from inside a user gesture (tap/click) so iPad Safari
+  // creates and resumes the AudioContext while the gesture is still active.
+  function unlock() {
     const audio = ensure();
     if (!audio) return false;
-    if (audio.state === 'suspended') {
+    if (audio.state !== 'running') {
       try {
-        await audio.resume();
+        const resumed = audio.resume();
+        if (resumed && typeof resumed.then === 'function') {
+          resumed.then(() => {
+            unlocked = audio.state === 'running';
+            applyGain();
+          }).catch(() => {});
+        }
       } catch {
-        return false;
+        // Ignore; a later tap will try again.
       }
     }
-    unlocked = audio.state === 'running';
+    if (!unlocked) {
+      // Playing a silent buffer inside the gesture unlocks audio on older iOS Safari.
+      try {
+        const buffer = audio.createBuffer(1, 1, 22050);
+        const source = audio.createBufferSource();
+        source.buffer = buffer;
+        source.connect(audio.destination);
+        source.start(0);
+      } catch {
+        // Ignore.
+      }
+    }
+    unlocked = audio.state === 'running' || unlocked;
     applyGain();
     return unlocked;
   }
@@ -76,40 +95,45 @@ export function createAudioEngine({
     freqs.forEach((freq, i) => tone({ freq, duration, delay: i * 0.05, gain: 0.12, type: 'triangle' }));
   }
 
-  function playColorMotif(color, { short = false } = {}) {
-    const motif = COLOR_MOTIFS[color];
-    const meta = COLOR_META[color];
-    if (!motif || !meta) return;
-    const theme = getSettings().theme || 'rainbow';
-    const space = theme === 'space';
-    const type = space ? 'square' : theme === 'pony' ? 'triangle' : 'sine';
-    const notes = short ? motif.notes.slice(0, 1) : motif.notes;
-    notes.forEach((freq, index) => {
-      tone({
-        freq,
-        duration: short ? 0.12 : space ? 0.11 : 0.14,
-        type,
-        gain: space ? 0.08 : 0.13,
-        delay: index * (short ? 0 : 0.07),
-        slideTo: space ? motif.spaceSlide : null,
-      });
-    });
-    if (!short && !space) {
-      motif.sparkle.forEach((freq, index) => {
-        tone({
-          freq,
-          duration: 0.1,
-          type: 'triangle',
-          gain: 0.06,
-          delay: 0.05 + index * 0.04,
-        });
-      });
-    }
+  // One clearly different sound per color. The same cue plays when the center
+  // display lights a color and when a child taps that color's button.
+  // Each cue finishes well within the shortest light (Hard, 440 ms).
+  const COLOR_CUES = {
+    // Red circle: low, warm "boom-boom" drum.
+    red: [
+      { freq: 165, duration: 0.16, type: 'triangle', gain: 0.34, delay: 0, slideTo: 110 },
+      { freq: 165, duration: 0.18, type: 'triangle', gain: 0.34, delay: 0.17, slideTo: 110 },
+      { freq: 330, duration: 0.16, type: 'sine', gain: 0.12, delay: 0 },
+    ],
+    // Blue star: bright rising "dee-doo" whistle.
+    blue: [
+      { freq: 587, duration: 0.13, type: 'sine', gain: 0.28, delay: 0 },
+      { freq: 880, duration: 0.22, type: 'sine', gain: 0.28, delay: 0.13, slideTo: 988 },
+      { freq: 1175, duration: 0.18, type: 'triangle', gain: 0.08, delay: 0.15 },
+    ],
+    // Yellow heart: happy high three-note bounce "la-la-lee".
+    yellow: [
+      { freq: 1047, duration: 0.09, type: 'triangle', gain: 0.26, delay: 0 },
+      { freq: 1319, duration: 0.09, type: 'triangle', gain: 0.26, delay: 0.1 },
+      { freq: 1568, duration: 0.16, type: 'triangle', gain: 0.26, delay: 0.2 },
+    ],
+    // Green diamond: playful springy "boing" that wobbles down and up.
+    green: [
+      { freq: 523, duration: 0.12, type: 'square', gain: 0.12, delay: 0, slideTo: 392 },
+      { freq: 392, duration: 0.12, type: 'square', gain: 0.12, delay: 0.12, slideTo: 494 },
+      { freq: 494, duration: 0.14, type: 'triangle', gain: 0.24, delay: 0.24, slideTo: 440 },
+    ],
+  };
+
+  function playColorMotif(color) {
+    const cue = COLOR_CUES[color];
+    if (!cue) return;
+    cue.forEach((note) => tone(note));
     played.push({
       kind: 'color',
       color,
-      motif: notes.join('-'),
-      theme,
+      motif: cue.map((note) => note.freq).join('-'),
+      theme: getSettings().theme || 'rainbow',
       muted: !!getSettings().muted,
       volume: getSettings().volume,
     });
@@ -126,7 +150,8 @@ export function createAudioEngine({
       playColorMotif(color);
     },
     press(color) {
-      playColorMotif(color, { short: true });
+      // Same sound as the center demo, so children can copy what they heard.
+      playColorMotif(color);
     },
     correct() {
       chord([392, 494, 587], 0.22);

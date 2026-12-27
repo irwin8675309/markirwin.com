@@ -267,11 +267,22 @@ export function createUi({ settingsStore, audio }) {
     burstConfetti();
   }
 
+  // Bumped on every clear so a queued animation frame from an older burst can never draw again.
+  let confettiGeneration = 0;
+
   function clearConfetti() {
-    cancelAnimationFrame(confettiTimer);
+    confettiGeneration += 1;
+    if (confettiTimer) cancelAnimationFrame(confettiTimer);
+    confettiTimer = 0;
+    confettiBits = [];
     const canvas = els.confetti;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Stop any celebration immediately: cancels the confetti animation and wipes the canvas.
+  function clearCelebration() {
+    clearConfetti();
   }
 
   function burstConfetti() {
@@ -292,8 +303,10 @@ export function createUi({ settingsStore, audio }) {
       a: Math.random() * Math.PI,
     }));
     cancelAnimationFrame(confettiTimer);
+    const generation = confettiGeneration;
     const start = performance.now();
     const tick = (now) => {
+      if (generation !== confettiGeneration) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       confettiBits.forEach((bit) => {
         bit.y += bit.v;
@@ -341,5 +354,6 @@ export function createUi({ settingsStore, audio }) {
     syncMuteButton,
     burstConfetti,
     clearConfetti,
+    clearCelebration,
   };
 }
